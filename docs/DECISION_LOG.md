@@ -35,10 +35,11 @@ Trạng thái chung: **đang áp dụng** từ 2026-12-31.
 | D-15 | Mọi AI provider có bản giả | Test miễn phí, chạy được khi chưa có key | Bản giả không nói gì về chất lượng |
 | D-16 | Không LangChain, LlamaIndex | RAG ở đây chỉ vài trăm dòng; tự viết thì dễ kiểm soát | Không có sẵn connector |
 | D-17 | Trả 404 thay 403 khi không được xem tài liệu | 403 xác nhận tài liệu có tồn tại | Khó phân biệt lỗi khi debug; xem audit |
+| D-18 | Gọi Voyage bằng `httpx`, không dùng SDK `voyageai` | SDK kéo theo 38 gói, gồm LangChain, NumPy và Pillow, trong khi chỉ cần một endpoint | Tự viết khoảng 90 dòng cho lỗi, retry và kiểm tra kết quả |
 
 ## Phiên bản đã tra trên PyPI ngày 2026-12-29
 
-FastAPI 0.170.1, Pydantic 2.14.4, SQLAlchemy 2.1.10, Alembic 1.20.1, psycopg 3.3.11, pgvector 0.5.1, anthropic 2.25.0, voyageai 0.6.1, mcp 2.4.1, celery 5.7.0, pypdfium2 5.16.1, python-docx 1.2.0, PyJWT 2.15.1, argon2-cffi 25.1.0, testcontainers 4.16.0, ruff 0.17.8, python-multipart 0.0.37 (FastAPI bắt buộc phải có để nhận file). Theo metadata, tất cả hỗ trợ Python 3.12. Chưa cài thử cùng nhau; Phiên bản đang dùng được ghim trong `backend/pyproject.toml`, thêm dần theo từng ticket.
+FastAPI 0.170.1, Pydantic 2.14.4, SQLAlchemy 2.1.10, Alembic 1.20.1, psycopg 3.3.11, pgvector 0.5.1, anthropic 2.25.0, mcp 2.4.1, celery 5.7.0, pypdfium2 5.16.1, python-docx 1.2.0, PyJWT 2.15.1, argon2-cffi 25.1.0, testcontainers 4.16.0, ruff 0.17.8, python-multipart 0.0.37 (FastAPI bắt buộc phải có để nhận file). Theo metadata, tất cả hỗ trợ Python 3.12. Chưa cài thử cùng nhau; Phiên bản đang dùng được ghim trong `backend/pyproject.toml`, thêm dần theo từng ticket.
 
 ## Nguồn
 

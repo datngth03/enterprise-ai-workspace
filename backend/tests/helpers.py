@@ -2,6 +2,7 @@ import io
 import zipfile
 
 import docx
+import pytest
 from fastapi.testclient import TestClient
 from httpx import Response
 from sqlalchemy import select
@@ -102,3 +103,8 @@ def auth(client: TestClient, email: str) -> dict[str, str]:
 
 def get_user(session: Session, email: str) -> User:
     return session.scalars(select(User).where(User.email == email)).one()
+
+
+def everything_logged(caplog: pytest.LogCaptureFixture) -> str:
+    """caplog.text has only the messages. Our log lines also carry extra fields."""
+    return caplog.text + str([vars(record) for record in caplog.records])

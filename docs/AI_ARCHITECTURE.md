@@ -25,9 +25,9 @@ class EmbeddingProvider(Protocol):
 | `LLMResponse` | `text` hoặc `parsed` hoặc `tool_calls`, `stop_reason`, `model`, `usage` |
 | `Usage` | `input_tokens`, `output_tokens`, `cache_read_tokens` |
 
-**Lỗi chung:** `ProviderTimeout`, `ProviderRateLimited`, `ProviderUnavailable` (HTTP 503); `ProviderRefused`, `ProviderInvalidOutput` (HTTP 502).
+**Lỗi chung:** `ProviderTimeoutError`, `ProviderRateLimitedError`, `ProviderUnavailableError`, `ProviderRequestRejectedError` (HTTP 503); `ProviderInvalidOutputError` (HTTP 502). EAW-109 thêm lỗi cho trường hợp model từ chối trả lời.
 
-**Retry:** SDK của Anthropic đã tự retry. Gateway chỉ cấu hình nó (timeout 25 giây, retry 1 lần), không viết thêm vòng retry bên ngoài, vì hai lớp retry sẽ nhân số lần gọi và chi phí.
+**Retry:** SDK của Anthropic đã tự retry. Gateway chỉ cấu hình nó (timeout 25 giây, retry 1 lần), không viết thêm vòng retry bên ngoài, vì hai lớp retry sẽ nhân số lần gọi và chi phí. Voyage gọi bằng HTTP trực tiếp nên provider tự thử lại đúng một lần khi gặp 429, lỗi 5xx hoặc mất kết nối.
 
 **Chi phí:** `token × đơn giá` từ một bảng giá trong config, có ngày cập nhật. Đây là ước tính; hóa đơn của provider mới là số thật.
 
@@ -37,6 +37,7 @@ class EmbeddingProvider(Protocol):
 
 - **Embedding là gì:** một dãy số đại diện cho nghĩa của đoạn văn. Hai đoạn gần nghĩa có hai dãy số gần nhau, nên "ngày phép năm" tìm được "nghỉ hằng năm" dù không trùng từ.
 - **Vì sao không chạy tại chỗ:** máy chỉ trống khoảng 1,5 GB RAM lúc đo.
+- **Provider giả** đếm từ, nên hai đoạn chung từ thì gần nhau, còn chung nghĩa mà khác từ thì không. Đủ để test luồng và quyền, không dùng để đánh giá chất lượng.
 - `voyage-4-nano` là model mở cùng họ, vector tương thích với `voyage-4`, là đường lui khi cần giữ dữ liệu trong nội bộ.
 
 **Chi phí ước tính** (giá xem ngày 2026-12-29; số token là giả định, sẽ đo ở EAW-111):
@@ -64,7 +65,7 @@ Kế hoạch: lấy Opus làm mốc chất lượng, rồi chạy cùng bộ đ�
 | Trích text | `pypdfium2` cho PDF, `python-docx` cho DOCX | Xem D-08 |
 | Chuẩn hóa | Unicode NFC, gộp khoảng trắng, header và footer lặp chỉ giữ bản đầu tiên | Tiếng Việt có hai cách mã hóa dấu; không chuẩn hóa thì cùng một chữ lại khác nhau |
 | Chunk | Khoảng 1.200 ký tự, overlap 200, ưu tiên cắt ở tiêu đề rồi cuối câu; một chunk không chứa hai điều khoản | Quá nhỏ thì mất ngữ cảnh, quá lớn thì loãng nghĩa. Điểm khởi đầu, chỉnh theo Recall@5 |
-| Embedding | Tiêu đề tài liệu + tiêu đề mục + nội dung | "Điều 12" đứng một mình không nói gì về nghỉ phép |
+| Embedding | Tiêu đề tài liệu + tiêu đề mục + nội dung | "Điều 12" đứng một mình không nói gì về nghỉ phép. Đổi tên tài liệu không tính lại vector |
 
 PDF không có text layer nhận lỗi `no_text_layer`, vì OCR nằm ở Phase 3.
 

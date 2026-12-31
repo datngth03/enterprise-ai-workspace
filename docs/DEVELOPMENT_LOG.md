@@ -2,6 +2,21 @@
 
 Mục mới nhất ở trên.
 
+## 2026-12-31: AI gateway và embedding (EAW-107)
+
+**Đã làm**
+- Module `ai_gateway`: interface `EmbeddingProvider`, bản giả chạy offline và bản Voyage; lỗi của provider đổi về một bộ lỗi chung.
+- Bảng `ai_request` ghi mọi lần gọi, kể cả lần lỗi; migration `0005` thêm cột vector vào `document_chunk`.
+- Tài liệu `restricted` không bao giờ được gửi tới provider. Quyền được đọc lại ngay trước khi gửi.
+- `tests/test_architecture.py` giữ ranh giới giữa các module.
+
+**Đã kiểm tra**
+- 204 test đạt, không cần mạng; Ruff sạch. Cố tình cài 14 lỗi vào bản sao: lần đầu test bỏ sót một lỗi (nội dung lỗi của provider bị ghi vào log), đã siết lại test và bắt được cả 14.
+- Gọi server Voyage thật với key sai: tài liệu báo `ai_request_rejected`, có `ai_request`, key không lọt vào log. Đổi sang bản giả rồi xử lý lại thì đạt `ready`.
+- Nâng cấp một database đã có chunk từ trước: tài liệu cũ báo `embedding_missing` và xử lý lại được.
+
+**Chưa kiểm tra:** Voyage với key thật.
+
 ## 2026-12-31: Trích text và chia chunk (EAW-106)
 
 **Đã làm**

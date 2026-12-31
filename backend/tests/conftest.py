@@ -86,9 +86,10 @@ def client(connection: Connection, postgres_url: str, tmp_path: Path) -> TestCli
             database_url=postgres_url,
             jwt_secret=JWT_SECRET,
             storage_dir=tmp_path / "storage",
-        )
+            embedding_provider="fake",
+        ),
+        # A new session every time, like production: whatever is not committed is lost.
+        open_session=lambda: open_session(connection),
     )
 
-    # A new session every time, like production: whatever is not committed is lost.
-    app.state.open_session = lambda: open_session(connection)
     return TestClient(app)

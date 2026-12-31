@@ -22,7 +22,7 @@ Nét liền là Phase 1, nét đứt là phase sau. Phase 1 chỉ có **một pr
 
 - **Là gì:** một ứng dụng, một database, một lần deploy, nhưng code chia thành module nghiệp vụ có ranh giới rõ.
 - **Vì sao cần:** một người làm thì microservices chỉ thêm network, deploy và debug. Không có ranh giới thì sau vài tháng mọi file gọi lẫn nhau.
-- **Hoạt động ra sao:** một module chỉ được gọi `service.py` của module khác, không được đụng `models.py` hay query bảng của module đó.
+- **Hoạt động ra sao:** một module chỉ được gọi `service.py` của module khác (với `ai_gateway` thì thêm `contracts.py`), không được đụng `models.py` hay query bảng của module đó.
 - **Đánh đổi:** không scale riêng từng module, và ranh giới phải giữ bằng test vì Python không tự chặn import.
 - **Ví dụ:** `rag` cần tìm chunk theo quyền thì gọi hàm của `documents`, không tự viết lại điều kiện quyền.
 
@@ -41,7 +41,7 @@ Nét liền là Phase 1, nét đứt là phase sau. Phase 1 chỉ có **một pr
 | `workflows` | Phê duyệt, Quotation Assistant, Invoice Assistant | erp, documents, ai_gateway, ai_tools, auditing | 2 |
 | `ai_tools` | Tool registry, executor, MCP adapter | erp, documents, auditing | 2 |
 
-Phụ thuộc chỉ đi một chiều, không vòng. Một test đọc câu lệnh `import` để giữ luật này, không cần thêm thư viện.
+Phụ thuộc chỉ đi một chiều, không vòng. `tests/test_architecture.py` đọc câu lệnh `import` để giữ luật này, không cần thêm thư viện. Test đó cũng bảo đảm chỉ `ai_gateway/providers/` được gọi ra nhà cung cấp AI.
 
 **`AuthContext` đi ngược chiều phụ thuộc thế nào:** mọi module cần `AuthContext`, nhưng dựng nó phải đọc bảng user của `identity`. Vì vậy `core/auth.py` chỉ định nghĩa `AuthContext` và dependency của FastAPI, còn `main.py` cắm hàm `load_auth_context` của `identity` vào lúc khởi động. Nhờ đó `organization` và `documents` không phải import `identity`.
 

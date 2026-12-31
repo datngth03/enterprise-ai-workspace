@@ -1,5 +1,6 @@
 import logging
 import time
+import uuid
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -7,9 +8,17 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
+from app.modules.ai_gateway.contracts import (
+    EmbeddingResult,
+    ProviderError,
+    ProviderRateLimitedError,
+)
+from app.modules.ai_gateway.models import AiRequest
+from app.modules.ai_gateway.providers.fake import FakeEmbeddings
+from app.modules.ai_gateway.service import AiGateway
 from app.modules.auditing.models import AuditEvent
 from app.modules.documents import processing
-from app.modules.documents.models import DocumentChunk, DocumentVersion
+from app.modules.documents.models import Document, DocumentChunk, DocumentVersion
 from tests.helpers import DOCX, LAN, LEAVE, PDF, SCAN, auth, get_user, make_pdf
 
 pytestmark = pytest.mark.usefixtures("demo_companies")
@@ -41,6 +50,11 @@ def chunks(session: Session) -> list[tuple]:
         (chunk.ordinal, chunk.page_from, chunk.page_to, chunk.heading, chunk.content)
         for chunk in session.scalars(select(DocumentChunk).order_by(DocumentChunk.ordinal))
     ]
+
+
+def run_again(client: TestClient, version_id: uuid.UUID) -> None:
+    state = client.app.state
+    processing.process_version(state.open_session, state.storage, state.ai_gateway, version_id)
 
 
 def crash(*_: object) -> None:
@@ -158,9 +172,7 @@ def test_a_run_that_was_replaced_saves_nothing(
         version_id = session.scalar(select(DocumentVersion.id))
         session.execute(update(DocumentVersion).values(status="uploaded"))
         session.commit()
-        processing.process_version(
-            client.app.state.open_session, client.app.state.storage, version_id
-        )
+        run_again(client, version_id)
         session.execute(update(DocumentChunk).values(content="from the second run"))
         session.commit()
         return extract(*args)
@@ -197,7 +209,7 @@ def test_two_runs_cannot_take_the_same_version(
     monkeypatch.setattr(processing, "extract_text", crash)
 
     version_id = session.scalar(select(DocumentVersion.id))
-    processing.process_version(client.app.state.open_session, client.app.state.storage, version_id)
+    run_again(client, version_id)
 
     session.expire_all()
     assert session.scalar(select(DocumentVersion.status)) == "ready"
@@ -239,3 +251,128 @@ def test_waiting_for_processing_costs_no_connection_and_no_request_time(
         if record.message in ("Request finished", "Document processed")
     }
     assert durations["Document processed"] >= 500 > durations["Request finished"]
+
+
+# --- Embedding
+
+
+class SpyEmbeddings(FakeEmbeddings):
+    """Remembers what was sent, and what state the application was in."""
+
+    def __init__(self, error: type[ProviderError] | None = None) -> None:
+        self.texts: list[str] = []
+        self.error = error
+
+    def embed(self, texts: list[str], kind: str) -> EmbeddingResult:
+        assert kind == "document"
+        self.texts += texts
+        if self.error:
+            raise self.error
+        return super().embed(texts, kind)
+
+
+def use_provider(client: TestClient, provider: FakeEmbeddings) -> None:
+    client.app.state.ai_gateway = AiGateway(client.app.state.open_session, provider)
+
+
+def test_every_chunk_gets_a_vector_of_its_titles_and_text(
+    client: TestClient, session: Session
+) -> None:
+    spy = SpyEmbeddings()
+    use_provider(client, spy)
+
+    upload(client)
+
+    assert spy.texts == [f"Nội quy\n{HEADING}\n{LEAVE}"]
+    chunk = session.scalars(select(DocumentChunk)).one()
+    assert chunk.embedding_model == "fake-words"
+    assert list(chunk.embedding) == pytest.approx(spy.embed(spy.texts, "document").vectors[0])
+    request = session.scalars(select(AiRequest)).one()
+    assert (request.purpose, request.status) == ("index_document", "success")
+    assert request.user_id == get_user(session, LAN).id
+
+
+def test_restricted_text_is_never_sent_to_a_provider(client: TestClient, session: Session) -> None:
+    get_user(session, LAN).clearance = 3
+    session.commit()
+    spy = SpyEmbeddings()
+    use_provider(client, spy)
+
+    upload(client, classification=3)
+
+    assert spy.texts == []
+    assert session.scalars(select(AiRequest)).all() == []
+
+
+def test_document_that_becomes_restricted_while_it_is_read_is_not_sent(
+    client: TestClient, session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    extract = processing.extract_text
+
+    def slow(*args: object) -> object:
+        session.execute(update(Document).values(classification=3))
+        session.commit()
+        return extract(*args)
+
+    monkeypatch.setattr(processing, "extract_text", slow)
+    spy = SpyEmbeddings()
+    use_provider(client, spy)
+
+    upload(client)
+
+    assert spy.texts == []
+    assert chunks(session) == []
+
+
+def test_provider_failure_can_be_repaired(client: TestClient, session: Session) -> None:
+    use_provider(client, SpyEmbeddings(error=ProviderRateLimitedError))
+    url = upload(client)
+    assert state(client, url)[:2] == ("failed", "ai_rate_limited")
+    assert chunks(session) == []
+
+    use_provider(client, FakeEmbeddings())
+    assert client.post(f"{url}/reprocess", headers=auth(client, LAN)).status_code == 202
+
+    assert state(client, url) == ("ready", None, 1)
+    statuses = session.scalars(select(AiRequest.status).order_by(AiRequest.status))
+    assert list(statuses) == ["failure", "success"]
+
+
+def test_vectors_of_another_model_can_be_replaced(client: TestClient, session: Session) -> None:
+    url = upload(client)
+    assert client.post(f"{url}/reprocess", headers=auth(client, LAN)).status_code == 409
+
+    newer = FakeEmbeddings()
+    newer.model = "voyage-4"
+    use_provider(client, newer)
+    assert client.post(f"{url}/reprocess", headers=auth(client, LAN)).status_code == 202
+
+    session.expire_all()
+    assert session.scalars(select(DocumentChunk.embedding_model)).all() == ["voyage-4"]
+
+
+def test_no_database_connection_is_held_while_the_provider_works(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    opened: list[Session] = []
+    open_session = client.app.state.open_session
+
+    def remember() -> Session:
+        opened.append(open_session())
+        return opened[-1]
+
+    busy = []
+
+    class Slow(FakeEmbeddings):
+        def embed(self, texts: list[str], kind: str) -> EmbeddingResult:
+            busy.append([session.in_transaction() for session in opened])
+            return super().embed(texts, kind)
+
+    monkeypatch.setattr(client.app.state, "open_session", remember)
+    use_provider(client, Slow())
+
+    upload(client)
+
+    assert len(busy) == 1
+    assert len(busy[0]) >= 3
+    assert not any(busy[0])

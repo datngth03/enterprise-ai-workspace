@@ -38,10 +38,10 @@ erDiagram
 | `user_role` | `user_id`, `role` | `PK(user_id, role)`; `CHECK` role hợp lệ |
 | `document` | `title`, `department_id` (NULL là toàn công ty), `classification`, `created_by`, `deleted_at` | index `(organization_id, department_id)`; `classification` 0 đến 3 |
 | `document_version` | `document_id`, `version_no`, `file_name`, `mime_type`, `size_bytes`, `sha256`, `storage_key`, `status`, `error_code`, `page_count`, `is_current`, `processing_started_at` | `UNIQUE(document_id, version_no)`; `UNIQUE(document_id) WHERE is_current`; `UNIQUE(storage_key)` |
-| `document_chunk` | `document_version_id`, `ordinal`, `page_from`, `page_to`, `heading`, `content`, `search_text`, `content_tsv`, `embedding vector(1024)`, `embedding_model` | `UNIQUE(document_version_id, ordinal)`; index `organization_id`; GIN `content_tsv`; `ON DELETE CASCADE` theo version. `embedding`, `embedding_model` thêm ở EAW-107; `search_text`, `content_tsv` ở EAW-111 |
+| `document_chunk` | `document_version_id`, `ordinal`, `page_from`, `page_to`, `heading`, `content`, `search_text`, `content_tsv`, `embedding vector(1024)`, `embedding_model` | `UNIQUE(document_version_id, ordinal)`; index `organization_id`; GIN `content_tsv`; `ON DELETE CASCADE` theo version. `search_text`, `content_tsv` ở EAW-111 |
 | `knowledge_query` | `user_id`, `question`, `answer`, `outcome`, `ai_request_id` | index `(organization_id, user_id, created_at)` |
 | `knowledge_citation` | `query_id`, `ordinal`, `document_version_id`, `chunk_id`, `page_from`, `quote` | `chunk_id` thành NULL khi index lại; version và trang vẫn còn |
-| `ai_request` | `user_id`, `purpose`, `provider`, `model`, `prompt_name`, `prompt_version`, `input_tokens`, `output_tokens`, `cache_read_tokens`, `cost_usd NUMERIC(12,6)`, `latency_ms`, `status`, `error_code` | index `(organization_id, created_at)`, `(user_id, created_at)` |
+| `ai_request` | `user_id`, `purpose`, `provider`, `model`, `prompt_name`, `prompt_version`, `input_tokens`, `output_tokens`, `cache_read_tokens`, `cost_usd NUMERIC(12,6)`, `latency_ms`, `status`, `error_code` | index `(organization_id, created_at)`, `(user_id, created_at)`. Các cột `prompt_*`, `output_tokens`, `cache_read_tokens` thêm ở EAW-109 và EAW-110 |
 | `audit_event` | `actor_user_id`, `action`, `resource_type`, `resource_id`, `outcome`, `request_id`, `detail jsonb` | index `(organization_id, created_at)`, `(action, created_at)`; chỉ thêm, không sửa |
 
 `classification` và `clearance` là số nguyên để so sánh `<=` trực tiếp trong SQL. Code dùng `IntEnum`: 0 public, 1 internal, 2 confidential, 3 restricted.
@@ -54,7 +54,7 @@ erDiagram
 
 **Full-text tiếng Việt.** PostgreSQL không có cấu hình tiếng Việt. Code Python tạo `search_text` (chữ thường, bỏ dấu, `đ` thành `d`), và `content_tsv` là generated column `to_tsvector('simple', search_text)`. Nhờ đó gõ "nghi phep" vẫn tìm ra "nghỉ phép". Đánh đổi: từ khác dấu bị coi là giống nhau; phần vector bù lại.
 
-**Đổi embedding model.** Vector của hai model khác nhau không so được với nhau, nên query luôn lọc theo `embedding_model` đang dùng. Đổi model thì phải embedding lại.
+**Đổi embedding model.** Vector của hai model khác nhau không so được với nhau, nên query luôn lọc theo `embedding_model` đang dùng. Đổi model thì phải embedding lại: gọi `POST /documents/{id}/reprocess` cho từng tài liệu.
 
 ## 4. Phase sau (mức khái quát)
 

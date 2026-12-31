@@ -2,6 +2,7 @@ import uuid
 from datetime import datetime
 from enum import StrEnum
 
+from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     CheckConstraint,
     DateTime,
@@ -17,6 +18,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base, CreatedAt, UuidPk
+from app.modules.ai_gateway.contracts import EMBEDDING_DIMENSIONS
 
 
 class DocumentStatus(StrEnum):
@@ -113,3 +115,5 @@ class DocumentChunk(Base):
     page_to: Mapped[int | None] = mapped_column(Integer)
     heading: Mapped[str | None] = mapped_column(Text)
     content: Mapped[str] = mapped_column(Text)
+    embedding: Mapped[list[float]] = mapped_column(Vector(EMBEDDING_DIMENSIONS), deferred=True)
+    embedding_model: Mapped[str] = mapped_column(Text)

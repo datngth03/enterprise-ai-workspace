@@ -3,6 +3,7 @@ from logging.config import fileConfig
 from alembic import context
 
 # Importing a models module registers its tables on Base.metadata.
+import app.modules.ai_gateway.models
 import app.modules.auditing.models
 import app.modules.documents.models
 import app.modules.identity.models

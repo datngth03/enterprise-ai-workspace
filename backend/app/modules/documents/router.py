@@ -45,6 +45,7 @@ def get_processor(
             process_version,
             state.open_session,
             state.storage,
+            state.ai_gateway,
             version_id,
             limiter=state.processing_limiter,
         )
@@ -140,10 +141,16 @@ def update_document(
 
 @router.post("/{document_id}/reprocess", status_code=status.HTTP_202_ACCEPTED)
 def reprocess_document(
-    context: Manager, session: SessionDep, process_if_waiting: ProcessorDep, document_id: uuid.UUID
+    request: Request,
+    context: Manager,
+    session: SessionDep,
+    process_if_waiting: ProcessorDep,
+    document_id: uuid.UUID,
 ) -> DocumentOut:
-    """Only for a document that failed, or that is stuck for more than 10 minutes."""
-    current = service.reprocess_document(session, context, document_id)
+    """Only for a document that failed, is stuck for more than 10 minutes, or was made searchable
+    with another embedding model than the one in use now."""
+    model = request.app.state.ai_gateway.embedding_model
+    current = service.reprocess_document(session, context, document_id, model)
     process_if_waiting(current)
     return _to_response(current)
 

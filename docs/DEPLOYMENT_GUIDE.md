@@ -52,7 +52,7 @@ Chỉ PostgreSQL chạy trong Docker. API và UI chạy trực tiếp để sử
 | `JWT_SECRET` | có | Ngẫu nhiên, ít nhất 32 ký tự; thiếu hoặc ngắn hơn thì ứng dụng không khởi động. Đổi giá trị này thì mọi token đã phát hết hiệu lực |
 | `STORAGE_DIR` | có | Thư mục chứa file đã upload, nằm ngoài repo. API tự tạo thư mục cuối, thư mục cha phải có sẵn. Backup cần cả database và thư mục này |
 | `LLM_PROVIDER` | từ EAW-109, không bắt buộc | `fake` (mặc định) hoặc `anthropic` |
-| `EMBEDDING_PROVIDER` | từ EAW-107, không bắt buộc | `fake` (mặc định) hoặc `voyage` |
+| `EMBEDDING_PROVIDER` | không | `fake` (mặc định) hoặc `voyage`. Đổi giá trị này thì tài liệu cũ không tìm thấy nữa cho tới khi gọi `reprocess` |
 | `ANTHROPIC_API_KEY`, `VOYAGE_API_KEY` | khi dùng provider thật | Điền vào `.env`; file này không vào Git |
 | `DAILY_QUESTION_LIMIT` | từ EAW-110, không bắt buộc | Mặc định 50 câu mỗi user |
 

@@ -34,7 +34,7 @@ Bản thiết kế. Khi có code, OpenAPI tại `/docs` là nguồn chính xác;
 | `PATCH /documents/{id}` | `document.manage` | Title, department, classification |
 | `DELETE /documents/{id}` | `document.manage` | Soft delete, biến mất khỏi tìm kiếm ngay |
 | `GET /documents/{id}/file` | `document.read` | `Content-Disposition: attachment` |
-| `POST /documents/{id}/reprocess` | `document.manage` | Trả 202. Chỉ khi `failed` hoặc kẹt quá 10 phút, ngoài ra 409 |
+| `POST /documents/{id}/reprocess` | `document.manage` | Trả 202. Chỉ khi `failed`, kẹt quá 10 phút, hoặc vector thuộc embedding model cũ; ngoài ra 409 |
 | `POST /knowledge/search` | `knowledge.ask` | `{query, limit}` → chunk và điểm |
 | `POST /knowledge/ask` | `knowledge.ask` | Xem dưới |
 | `GET /usage/summary` | `usage.read` | Token, chi phí theo ngày và model |
@@ -51,6 +51,9 @@ Người upload chỉ được đặt classification không quá clearance của
 | `password_protected` | PDF đặt mật khẩu |
 | `unreadable_file` | File hỏng |
 | `document_too_long` | Quá 500 trang, 2 triệu ký tự, hoặc DOCX có quá 20 MB XML |
+| `ai_timeout`, `ai_rate_limited`, `ai_unavailable`, `ai_invalid_output` | Nhà cung cấp embedding gặp lỗi. Xử lý lại sau |
+| `ai_request_rejected` | Nhà cung cấp từ chối, thường do sai API key |
+| `embedding_missing` | Tài liệu có từ trước khi hệ thống dùng vector. Xử lý lại |
 | `processing_failed` | Lỗi của hệ thống, xem log theo `request_id` rồi xử lý lại |
 
 `POST /knowledge/ask`:

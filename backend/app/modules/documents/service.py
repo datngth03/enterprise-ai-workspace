@@ -13,7 +13,12 @@ from app.modules.auditing import service as auditing
 from app.modules.auditing.service import Outcome
 from app.modules.documents.access import readable_documents
 from app.modules.documents.file_check import detect_mime_type
-from app.modules.documents.models import Document, DocumentStatus, DocumentVersion
+from app.modules.documents.models import (
+    Document,
+    DocumentChunk,
+    DocumentStatus,
+    DocumentVersion,
+)
 from app.modules.documents.storage import FileStorage
 
 
@@ -40,7 +45,7 @@ class DepartmentNotAllowedError(AppError):
 class DocumentNotReprocessableError(AppError):
     status_code = 409
     code = "document_not_reprocessable"
-    message = "Only a document that failed, or is stuck for 10 minutes, can be processed again"
+    message = "Only a document that failed or got stuck can be processed again"
 
 
 class CurrentDocument(NamedTuple):
@@ -197,9 +202,10 @@ def update_document(
 
 
 def reprocess_document(
-    session: Session, context: AuthContext, document_id: uuid.UUID
+    session: Session, context: AuthContext, document_id: uuid.UUID, embedding_model: str
 ) -> CurrentDocument:
-    """Put a failed document back in line, or one whose processing died with the server."""
+    """Put a document back in line: it failed, its processing died with the server, or its vectors
+    come from another model than the one in use."""
     action = "document.reprocess"
     current = get_document(session, context, document_id, action)
     last_sign_of_life = func.coalesce(
@@ -211,6 +217,13 @@ def reprocess_document(
             DocumentVersion.id == current.version.id,
             or_(
                 DocumentVersion.status == DocumentStatus.FAILED,
+                and_(
+                    DocumentVersion.status == DocumentStatus.READY,
+                    exists().where(
+                        DocumentChunk.document_version_id == DocumentVersion.id,
+                        DocumentChunk.embedding_model != embedding_model,
+                    ),
+                ),
                 and_(
                     DocumentVersion.status != DocumentStatus.READY,
                     last_sign_of_life < func.now() - STUCK_AFTER,

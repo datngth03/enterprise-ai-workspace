@@ -13,6 +13,7 @@ TABLES = {
     "document",
     "document_version",
     "document_chunk",
+    "ai_request",
 }
 
 
