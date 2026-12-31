@@ -2,6 +2,17 @@
 
 Mục mới nhất ở trên.
 
+## 2026-12-31: Sửa lỗi tài liệu đã xóa và đổi tên
+
+**Đã làm**
+- Tài liệu bị xóa khi đang chờ hoặc đang xử lý thì không còn được gửi tới provider embedding và không giữ chunk.
+- Đổi tên tài liệu thì xử lý lại, vì vector chứa cả tên. Trước đây vector giữ tên cũ và `reprocess` trả 409. Đổi phòng ban, hoặc đổi classification giữa các mức dưới `restricted`, vẫn không tốn lần embedding nào.
+
+**Đã kiểm tra**
+- 276 test đạt; Ruff sạch. Bốn test mới thất bại trên code cũ và đạt sau khi sửa.
+
+**Đánh đổi:** trong lúc xử lý lại, search tạm thời không thấy tài liệu vừa đổi tên. Provider lỗi đúng lúc đó thì tài liệu thành `failed`, phải gọi `reprocess`.
+
 ## 2026-12-31: Gọi LLM qua gateway (EAW-109)
 
 **Đã làm**

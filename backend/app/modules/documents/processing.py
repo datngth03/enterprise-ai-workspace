@@ -7,7 +7,7 @@ from collections.abc import Callable
 from datetime import datetime
 from typing import Any, NamedTuple
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, func, update
 from sqlalchemy.orm import Session
 
 from app.core.security import AccessLevel
@@ -54,13 +54,10 @@ def process_version(
     try:
         with storage.open(job.storage_key) as file:
             extracted = extract_text(file, job.mime_type)
-        # Read now, not at the start: the document may have become restricted in the meantime.
+        # Read now, not at the start: it may have become restricted or deleted in the meantime.
         with open_session() as session:
             document = session.get_one(Document, job.document_id)
-        if document.classification == AccessLevel.RESTRICTED:
-            chunks = []  # restricted text never leaves for an AI provider and is never searched
-        else:
-            chunks = split_into_chunks(extracted.lines)
+        chunks = split_into_chunks(extracted.lines) if _is_searchable(document) else []
         vectors = gateway.embed(
             [_text_to_embed(document.title, chunk) for chunk in chunks],
             "document",
@@ -102,6 +99,11 @@ def process_version(
     logger.info("Document processed", extra={"fields": fields})
 
 
+def _is_searchable(document: Document) -> bool:
+    """If not, its text never leaves for an AI provider and no chunks are kept."""
+    return document.deleted_at is None and document.classification != AccessLevel.RESTRICTED
+
+
 def _text_to_embed(title: str, chunk: Chunk) -> str:
     # "Điều 12" alone says nothing about annual leave. The titles above it do.
     return "\n".join(part for part in (title, chunk.heading, chunk.content) if part)
@@ -138,11 +140,8 @@ def _save(
     session.execute(
         delete(DocumentChunk).where(DocumentChunk.document_version_id == job.version_id)
     )
-    classification = session.scalar(
-        select(Document.classification).where(Document.id == job.document_id)
-    )
-    if classification == AccessLevel.RESTRICTED:
-        return 0  # it became restricted while the vectors were being made
+    if not _is_searchable(session.get_one(Document, job.document_id)):
+        return 0  # it became restricted or was deleted while the vectors were being made
     session.add_all(rows)
     return len(rows)
 

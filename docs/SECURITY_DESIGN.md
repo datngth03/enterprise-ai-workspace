@@ -53,6 +53,7 @@ Nhiều công ty dùng chung một database, phân biệt bằng `organization_i
 Nội dung chunk được gửi tới nhà cung cấp embedding và LLM. Quy tắc:
 
 - Tài liệu `restricted` **không** được embedding và không vào câu hỏi AI. Chỉ xem và tải.
+- Quyền và trạng thái xóa được đọc lại ngay trước khi gửi, nên tài liệu đã xóa trong lúc chờ xử lý không bị gửi đi.
 - Phase 1 chỉ dùng dữ liệu giả lập. Không upload tài liệu thật của công ty nào.
 - Model mặc định `claude-opus-5-6` yêu cầu lưu dữ liệu 30 ngày phía Anthropic. Khách hàng cần zero data retention phải dùng model khác.
 - Phase 4 thêm masking số định danh, số điện thoại, tài khoản trước khi gửi.

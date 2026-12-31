@@ -17,8 +17,9 @@ from app.modules.ai_gateway.models import AiRequest
 from app.modules.ai_gateway.providers.fake import FakeEmbeddings, FakeLLM
 from app.modules.ai_gateway.service import AiGateway
 from app.modules.auditing.models import AuditEvent
-from app.modules.documents import processing
+from app.modules.documents import processing, service
 from app.modules.documents.models import Document, DocumentChunk, DocumentVersion
+from app.modules.identity.service import load_auth_context
 from tests.helpers import DOCX, LAN, LEAVE, PDF, SCAN, auth, get_user, make_pdf
 
 pytestmark = pytest.mark.usefixtures("demo_companies")
@@ -55,6 +56,10 @@ def chunks(session: Session) -> list[tuple]:
 def run_again(client: TestClient, version_id: uuid.UUID) -> None:
     state = client.app.state
     processing.process_version(state.open_session, state.storage, state.ai_gateway, version_id)
+
+
+def url_of_only_document(session: Session) -> str:
+    return f"{URL}/{session.scalars(select(Document.id)).one()}"
 
 
 def crash(*_: object) -> None:
@@ -322,6 +327,102 @@ def test_document_that_becomes_restricted_while_it_is_read_is_not_sent(
 
     assert spy.texts == []
     assert chunks(session) == []
+
+
+def test_deleted_document_is_not_sent(
+    client: TestClient, session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    extract = processing.extract_text
+
+    def slow(*args: object) -> object:
+        # The owner deletes the document after its processing has started.
+        assert client.delete(url_of_only_document(session), headers=headers).status_code == 204
+        return extract(*args)
+
+    headers = auth(client, LAN)
+    monkeypatch.setattr(processing, "extract_text", slow)
+    spy = SpyEmbeddings()
+    use_provider(client, spy)
+
+    upload(client)
+
+    assert spy.texts == []
+    assert session.scalars(select(AiRequest)).all() == []
+    assert chunks(session) == []
+
+
+def test_document_deleted_while_the_provider_works_keeps_no_chunks(
+    client: TestClient, session: Session
+) -> None:
+    headers = auth(client, LAN)
+
+    class Slow(FakeEmbeddings):
+        def embed(self, texts: list[str], kind: str) -> EmbeddingResult:
+            assert client.delete(url_of_only_document(session), headers=headers).status_code == 204
+            return super().embed(texts, kind)
+
+    use_provider(client, Slow())
+
+    upload(client)
+
+    assert chunks(session) == []
+
+
+def test_new_title_gives_new_vectors(client: TestClient, session: Session) -> None:
+    spy = SpyEmbeddings()
+    use_provider(client, spy)
+    url = upload(client)
+    spy.texts.clear()
+
+    response = client.patch(url, headers=auth(client, LAN), json={"title": "Sổ tay an toàn"})
+
+    assert response.json()["current_version"]["status"] == "uploaded"
+    assert state(client, url) == ("ready", None, 1)
+    assert spy.texts == [f"Sổ tay an toàn\n{HEADING}\n{LEAVE}"]
+    session.expire_all()
+    chunk = session.scalars(select(DocumentChunk)).one()  # replaced, not added
+    assert list(chunk.embedding) == pytest.approx(spy.embed(spy.texts, "document").vectors[0])
+
+
+@pytest.mark.parametrize(
+    "body",
+    [{"title": "Nội quy"}, {"classification": 0}, {"department_id": None}],
+    ids=["same title", "classification", "department"],
+)
+def test_other_changes_cost_nothing(client: TestClient, body: dict[str, object]) -> None:
+    spy = SpyEmbeddings()
+    use_provider(client, spy)
+    url = upload(client)
+    spy.texts.clear()
+
+    response = client.patch(url, headers=auth(client, LAN), json=body)
+
+    assert response.json()["current_version"]["status"] == "ready"
+    assert spy.texts == []
+
+
+def test_title_changed_during_processing_is_not_lost(client: TestClient, session: Session) -> None:
+    lan = load_auth_context(session, get_user(session, LAN).id)
+    sent: list[str] = []
+
+    class Slow(FakeEmbeddings):
+        def embed(self, texts: list[str], kind: str) -> EmbeddingResult:
+            if not sent:  # this run has already read the old title
+                document_id = session.scalars(select(Document.id)).one()
+                service.update_document(session, lan, document_id, {"title": "Mới"})
+            sent.extend(texts)
+            return super().embed(texts, kind)
+
+    use_provider(client, Slow())
+
+    url = upload(client)
+    assert state(client, url)[0] == "uploaded"  # the first run may not finish with old vectors
+    assert chunks(session) == []
+
+    run_again(client, session.scalar(select(DocumentVersion.id)))
+    assert [text.splitlines()[0] for text in sent] == ["Nội quy", "Mới"]
+    assert state(client, url)[0] == "ready"
+    assert len(chunks(session)) == 1
 
 
 def test_provider_failure_can_be_repaired(client: TestClient, session: Session) -> None:

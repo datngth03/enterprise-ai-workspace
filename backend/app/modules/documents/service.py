@@ -185,11 +185,14 @@ def update_document(
         _check_department(context, changes["department_id"])
     if "classification" in changes:
         _check_classification(context, changes["classification"])
-    was_restricted = current.document.classification == AccessLevel.RESTRICTED
+    document = current.document
+    old_title = document.title
+    was_restricted = document.classification == AccessLevel.RESTRICTED
     for name, value in changes.items():
-        setattr(current.document, name, value)
-    if was_restricted and current.document.classification != AccessLevel.RESTRICTED:
-        # Restricted documents have no chunks, so this one has to be processed again.
+        setattr(document, name, value)
+    # The title is part of every vector, and a restricted document has no chunks at all.
+    needs_new_vectors = was_restricted or document.title != old_title
+    if needs_new_vectors and document.classification != AccessLevel.RESTRICTED:
         session.execute(
             update(DocumentVersion)
             .where(

@@ -233,7 +233,8 @@ def test_update_changes_only_what_is_sent(client: TestClient, session: Session) 
     url, headers = f"{URL}/{before['id']}", auth(client, LAN)
 
     after = client.patch(url, headers=headers, json={"title": "Tên mới"}).json()
-    assert after == before | {"title": "Tên mới"}
+    waiting = before["current_version"] | {"status": "uploaded"}  # its vectors contain the title
+    assert after == before | {"title": "Tên mới", "current_version": waiting}
 
     # Null is a value here: it shares the document with the whole company.
     after = client.patch(url, headers=headers, json={"department_id": None, "classification": 1})

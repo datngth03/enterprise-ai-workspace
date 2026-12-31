@@ -67,11 +67,11 @@ Kế hoạch: lấy Opus làm mốc chất lượng, rồi chạy cùng bộ đ�
 | Trích text | `pypdfium2` cho PDF, `python-docx` cho DOCX | Xem D-08 |
 | Chuẩn hóa | Unicode NFC, gộp khoảng trắng, header và footer lặp chỉ giữ bản đầu tiên | Tiếng Việt có hai cách mã hóa dấu; không chuẩn hóa thì cùng một chữ lại khác nhau |
 | Chunk | Khoảng 1.200 ký tự, overlap 200, ưu tiên cắt ở tiêu đề rồi cuối câu; một chunk không chứa hai điều khoản | Quá nhỏ thì mất ngữ cảnh, quá lớn thì loãng nghĩa. Điểm khởi đầu, chỉnh theo Recall@5 |
-| Embedding | Tiêu đề tài liệu + tiêu đề mục + nội dung | "Điều 12" đứng một mình không nói gì về nghỉ phép. Đổi tên tài liệu không tính lại vector |
+| Embedding | Tiêu đề tài liệu + tiêu đề mục + nội dung | "Điều 12" đứng một mình không nói gì về nghỉ phép. Đổi tên tài liệu thì xử lý lại để tính vector mới |
 
 PDF không có text layer nhận lỗi `no_text_layer`, vì OCR nằm ở Phase 3.
 
-Tài liệu `restricted` được lưu và đạt `ready` nhưng không tạo chunk. Search còn loại `restricted` ngay trong SQL, phòng khi tài liệu được nâng mức sau khi đã có chunk. Hạ mức từ `restricted` xuống thì hệ thống tự xử lý lại để tạo chunk.
+Tài liệu `restricted` được lưu và đạt `ready` nhưng không tạo chunk. Search còn loại `restricted` ngay trong SQL, phòng khi tài liệu được nâng mức sau khi đã có chunk. Hạ mức từ `restricted` xuống thì hệ thống tự xử lý lại để tạo chunk. Tài liệu bị xóa khi đang chờ xử lý cũng không được gửi tới provider và không giữ chunk.
 
 **Tiêu đề mục** lấy từ style của Word, hoặc từ chữ đầu dòng: Phần, Phụ lục, Chương, Mục, Điều. Mỗi chunk giữ cả đường dẫn, ví dụ `Chương I > Điều 5. Nghỉ phép năm`.
 

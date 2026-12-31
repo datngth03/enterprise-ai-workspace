@@ -41,7 +41,7 @@ Bản thiết kế. Khi có code, OpenAPI tại `/docs` là nguồn chính xác;
 | `GET /audit-events` | `audit.read` | Mới nhất trước. Lọc `action`, `actor_user_id`, `since`, `until` (thời gian có múi giờ) |
 | `GET /health/live`, `GET /health/ready` | công khai, ngoài `/api/v1` | `ready` có kiểm tra database |
 
-Người upload chỉ được đặt classification không quá clearance của mình, và department là của mình hoặc toàn công ty. `PATCH` chịu cùng luật. Trong `PATCH`, trường không gửi thì giữ nguyên, còn `department_id: null` nghĩa là chia sẻ cho toàn công ty. Hạ classification từ `restricted` xuống thì tài liệu tự được xử lý lại.
+Người upload chỉ được đặt classification không quá clearance của mình, và department là của mình hoặc toàn công ty. `PATCH` chịu cùng luật. Trong `PATCH`, trường không gửi thì giữ nguyên, còn `department_id: null` nghĩa là chia sẻ cho toàn công ty. Đổi title, hoặc hạ classification từ `restricted` xuống, thì tài liệu tự được xử lý lại; trong lúc đó search tạm thời không thấy tài liệu này.
 
 `error_code` của tài liệu `failed`:
 
