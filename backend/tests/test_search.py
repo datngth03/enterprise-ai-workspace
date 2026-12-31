@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.modules.ai_gateway.contracts import EmbeddingResult, ProviderTimeoutError
 from app.modules.ai_gateway.models import AiRequest
-from app.modules.ai_gateway.providers.fake import FakeEmbeddings
+from app.modules.ai_gateway.providers.fake import FakeEmbeddings, FakeLLM
 from app.modules.ai_gateway.service import AiGateway
 from app.modules.auditing.models import AuditEvent
 from app.modules.documents.models import DocumentChunk, DocumentVersion
@@ -133,7 +133,7 @@ def test_provider_failure_is_a_clear_503(client: TestClient, session: Session) -
         def embed(self, texts: list[str], kind: str) -> EmbeddingResult:
             raise ProviderTimeoutError
 
-    client.app.state.ai_gateway = AiGateway(client.app.state.open_session, Broken())
+    client.app.state.ai_gateway = AiGateway(client.app.state.open_session, Broken(), FakeLLM())
 
     response = client.post(URL, headers=auth(client, NAM), json={"query": "nghỉ phép"})
 
@@ -160,7 +160,7 @@ def test_no_database_connection_is_held_while_the_provider_works(
             busy.append([session.in_transaction() for session in opened])
             return super().embed(texts, kind)
 
-    client.app.state.ai_gateway = AiGateway(open_session, Slow())
+    client.app.state.ai_gateway = AiGateway(open_session, Slow(), FakeLLM())
     headers = auth(client, NAM)
     monkeypatch.setattr(client.app.state, "open_session", remember)
 

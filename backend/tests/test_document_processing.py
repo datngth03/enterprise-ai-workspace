@@ -14,7 +14,7 @@ from app.modules.ai_gateway.contracts import (
     ProviderRateLimitedError,
 )
 from app.modules.ai_gateway.models import AiRequest
-from app.modules.ai_gateway.providers.fake import FakeEmbeddings
+from app.modules.ai_gateway.providers.fake import FakeEmbeddings, FakeLLM
 from app.modules.ai_gateway.service import AiGateway
 from app.modules.auditing.models import AuditEvent
 from app.modules.documents import processing
@@ -272,7 +272,7 @@ class SpyEmbeddings(FakeEmbeddings):
 
 
 def use_provider(client: TestClient, provider: FakeEmbeddings) -> None:
-    client.app.state.ai_gateway = AiGateway(client.app.state.open_session, provider)
+    client.app.state.ai_gateway = AiGateway(client.app.state.open_session, provider, FakeLLM())
 
 
 def test_every_chunk_gets_a_vector_of_its_titles_and_text(

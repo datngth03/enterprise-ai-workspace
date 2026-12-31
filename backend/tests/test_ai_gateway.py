@@ -1,22 +1,37 @@
 import json
 import logging
+import traceback
 from collections.abc import Callable
 from decimal import Decimal
 
 import httpx
 import pytest
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 from sqlalchemy import Connection, select
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
 from app.modules.ai_gateway import contracts
-from app.modules.ai_gateway.contracts import EMBEDDING_DIMENSIONS, EmbeddingResult, ProviderError
+from app.modules.ai_gateway.contracts import (
+    EMBEDDING_DIMENSIONS,
+    EmbeddingResult,
+    LLMMessage,
+    LLMRequest,
+    LLMResponse,
+    ProviderError,
+    Usage,
+)
 from app.modules.ai_gateway.models import AiRequest
-from app.modules.ai_gateway.providers import voyage
-from app.modules.ai_gateway.providers.fake import FakeEmbeddings
+from app.modules.ai_gateway.providers import retry
+from app.modules.ai_gateway.providers.fake import FakeEmbeddings, FakeLLM
 from app.modules.ai_gateway.providers.voyage import VoyageEmbeddings
-from app.modules.ai_gateway.service import AiGateway, Caller, Purpose, build_embedding_provider
+from app.modules.ai_gateway.service import (
+    AiGateway,
+    Caller,
+    Purpose,
+    build_embedding_provider,
+    build_llm_provider,
+)
 from tests.conftest import open_session
 from tests.helpers import JWT_SECRET, LAN, everything_logged, get_user
 
@@ -42,7 +57,7 @@ def test_fake_finds_shared_words() -> None:
 
 @pytest.fixture(autouse=True)
 def no_waiting(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(voyage, "RETRY_AFTER_SECONDS", 0)
+    monkeypatch.setattr(retry, "RETRY_AFTER_SECONDS", 0)
 
 
 def answer(count: int, dimensions: int = EMBEDDING_DIMENSIONS) -> httpx.Response:
@@ -145,12 +160,17 @@ class Scripted(FakeEmbeddings):
         return EmbeddingResult(super().embed(texts, kind).vectors, input_tokens=1_000_000)
 
 
-def embed(connection: Connection, embeddings: Scripted, texts: list[str]) -> list[list[float]]:
+def lan_calls(connection: Connection) -> Caller:
     with open_session(connection) as session:
         lan = get_user(session, LAN)
-        caller = Caller(lan.organization_id, lan.id)
-    gateway = AiGateway(lambda: open_session(connection), embeddings)
-    return gateway.embed(texts, "document", purpose=Purpose.INDEX_DOCUMENT, caller=caller)
+        return Caller(lan.organization_id, lan.id)
+
+
+def embed(connection: Connection, embeddings: Scripted, texts: list[str]) -> list[list[float]]:
+    gateway = AiGateway(lambda: open_session(connection), embeddings, FakeLLM())
+    return gateway.embed(
+        texts, "document", purpose=Purpose.INDEX_DOCUMENT, caller=lan_calls(connection)
+    )
 
 
 @pytest.mark.usefixtures("demo_companies")
@@ -195,10 +215,131 @@ def test_failed_calls_are_recorded_too(
     ]
 
 
+# --- The gateway and a language model
+
+
+class Answer(BaseModel):
+    sufficient: bool
+    days: int
+
+
+class ScriptedLLM(FakeLLM):
+    """Costs money like Claude, and ends the way the test says."""
+
+    model = "claude-opus-5-6"
+    usage = Usage(input_tokens=3000, output_tokens=700, cache_read_tokens=1000)
+
+    def __init__(self, result: LLMResponse | Exception) -> None:
+        self.result = result
+
+    def generate(self, request: LLMRequest) -> LLMResponse:
+        if isinstance(self.result, Exception):
+            raise self.result
+        return self.result
+
+
+def says(text: str, stop_reason: str = "complete") -> ScriptedLLM:
+    return ScriptedLLM(LLMResponse(text, stop_reason, ScriptedLLM.usage))
+
+
+def generate(
+    connection: Connection, llm: FakeLLM, schema: type[BaseModel] | None = None
+) -> LLMResponse:
+    gateway = AiGateway(lambda: open_session(connection), FakeEmbeddings(), llm)
+    request = LLMRequest(
+        system="Trả lời ngắn gọn.",
+        messages=[LLMMessage("user", "Được nghỉ mấy ngày?")],
+        max_output_tokens=2000,
+        output_schema=schema,
+    )
+    caller = lan_calls(connection)
+    return gateway.generate(request, purpose=Purpose.ANSWER_QUESTION, caller=caller)
+
+
+@pytest.mark.usefixtures("demo_companies")
+def test_answer_is_returned_and_its_cost_recorded(connection: Connection, session: Session) -> None:
+    assert generate(connection, says("12 ngày")).text == "12 ngày"
+
+    request = session.scalars(select(AiRequest)).one()
+    assert (request.purpose, request.model) == ("answer_question", "claude-opus-5-6")
+    assert (request.status, request.error_code) == ("success", None)
+    assert (request.input_tokens, request.output_tokens, request.cache_read_tokens) == (
+        3000,
+        700,
+        1000,
+    )
+    # 3,000 x $4 + 700 x $20 + 1,000 x $0.20, all per million
+    assert request.cost_usd == Decimal("0.0262")
+
+
+@pytest.mark.usefixtures("demo_companies")
+def test_answer_with_a_schema_is_parsed(connection: Connection) -> None:
+    response = generate(connection, says('{"sufficient": true, "days": 12}'), Answer)
+
+    assert response.parsed == Answer(sufficient=True, days=12)
+
+
+@pytest.mark.usefixtures("demo_companies")
+def test_fake_llm_works_offline_and_for_free(connection: Connection, session: Session) -> None:
+    assert generate(connection, FakeLLM()).text == "[fake answer] Được nghỉ mấy ngày?"
+    assert session.scalars(select(AiRequest.cost_usd)).all() == [0]
+
+
+@pytest.mark.usefixtures("demo_companies")
+@pytest.mark.parametrize(
+    ("text", "stop_reason", "code"),
+    [
+        ("", "refused", "ai_refused"),
+        ('{"sufficient": tr', "truncated", "ai_output_truncated"),
+        # Valid on its own, but the provider says that something went wrong.
+        ('{"sufficient": true, "days": 12}', "invalid", "ai_invalid_output"),
+        ("Mười hai ngày", "complete", "ai_invalid_output"),
+        ('{"sufficient": true}', "complete", "ai_invalid_output"),
+        ("", "complete", "ai_invalid_output"),
+    ],
+)
+def test_useless_answer_is_an_error_and_still_costs_money(
+    connection: Connection, session: Session, text: str, stop_reason: str, code: str
+) -> None:
+    with pytest.raises(ProviderError) as raised:
+        generate(connection, says(text, stop_reason), Answer)
+
+    assert (raised.value.code, raised.value.status_code) == (code, 502)
+    request = session.scalars(select(AiRequest)).one()
+    assert (request.status, request.error_code) == ("failure", code)
+    assert request.cost_usd == Decimal("0.0262")
+
+
+@pytest.mark.usefixtures("demo_companies")
+def test_empty_answer_without_a_schema_is_an_error(connection: Connection) -> None:
+    with pytest.raises(contracts.ProviderInvalidOutputError):
+        generate(connection, says(" \n"))
+
+
+@pytest.mark.usefixtures("demo_companies")
+def test_bad_answer_is_not_repeated_in_the_error(connection: Connection) -> None:
+    secret = " ".join(["Lương", "giám", "đốc"])  # tracebacks also show the lines of this test
+
+    with pytest.raises(ProviderError) as raised:
+        generate(connection, says(secret), Answer)
+
+    assert secret not in "".join(traceback.format_exception(raised.value))
+
+
+@pytest.mark.usefixtures("demo_companies")
+def test_call_without_an_answer_is_recorded(connection: Connection, session: Session) -> None:
+    with pytest.raises(contracts.ProviderUnavailableError):
+        generate(connection, ScriptedLLM(contracts.ProviderUnavailableError()))
+
+    request = session.scalars(select(AiRequest)).one()
+    assert (request.status, request.error_code) == ("failure", "ai_unavailable")
+    assert (request.input_tokens, request.output_tokens, request.cost_usd) == (None, None, None)
+
+
 # --- Choosing a provider
 
 
-def settings(**values: str) -> Settings:
+def settings(**values: str | None) -> Settings:
     return Settings(
         _env_file=None, database_url="x", jwt_secret=JWT_SECRET, storage_dir="x", **values
     )
@@ -209,10 +350,20 @@ def test_provider_comes_from_the_settings() -> None:
 
     assert isinstance(chosen, VoyageEmbeddings)
     assert isinstance(build_embedding_provider(settings()), FakeEmbeddings)
-    assert KEY not in repr(settings(voyage_api_key=KEY))
+    assert isinstance(build_llm_provider(settings()), FakeLLM)
+    assert KEY not in repr(settings(voyage_api_key=KEY, anthropic_api_key=KEY))
 
 
-@pytest.mark.parametrize("key", [{}, {"voyage_api_key": ""}])
-def test_voyage_without_a_key_does_not_start(key: dict[str, str]) -> None:
-    with pytest.raises(ValidationError, match="needs VOYAGE_API_KEY"):
-        settings(embedding_provider="voyage", **key)
+@pytest.mark.parametrize("key", [None, ""])
+@pytest.mark.parametrize(
+    ("choice", "provider", "key_name"),
+    [
+        ("embedding_provider", "voyage", "voyage_api_key"),
+        ("llm_provider", "anthropic", "anthropic_api_key"),
+    ],
+)
+def test_real_provider_without_a_key_does_not_start(
+    choice: str, provider: str, key_name: str, key: str | None
+) -> None:
+    with pytest.raises(ValidationError, match=f"needs {key_name.upper()}"):
+        settings(**{choice: provider, key_name: key})

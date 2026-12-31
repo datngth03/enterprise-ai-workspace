@@ -36,6 +36,7 @@ Trạng thái chung: **đang áp dụng** từ 2026-12-31.
 | D-16 | Không LangChain, LlamaIndex | RAG ở đây chỉ vài trăm dòng; tự viết thì dễ kiểm soát | Không có sẵn connector |
 | D-17 | Trả 404 thay 403 khi không được xem tài liệu | 403 xác nhận tài liệu có tồn tại | Khó phân biệt lỗi khi debug; xem audit |
 | D-18 | Gọi Voyage bằng `httpx`, không dùng SDK `voyageai` | SDK kéo theo 38 gói, gồm LangChain, NumPy và Pillow, trong khi chỉ cần một endpoint | Tự viết khoảng 90 dòng cho lỗi, retry và kiểm tra kết quả |
+| D-19 | Tắt retry của SDK Anthropic, dùng một lần thử lại tự viết | SDK chờ đúng bằng `retry-after` của server, không có giới hạn trên, và gọi lại cả khi timeout. Khi bị rate limit, các luồng của API có thể cùng ngủ và làm treo cả hệ thống | Có thể thử lại quá sớm; lần thứ hai cũng lỗi thì người dùng phải tự hỏi lại |
 
 ## Phiên bản đã tra trên PyPI ngày 2026-12-29
 

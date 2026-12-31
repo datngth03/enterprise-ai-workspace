@@ -76,8 +76,8 @@ def test_each_request_is_logged_once_without_private_data(
     client.get("/api/v1/departments?limit=7", headers={"Authorization": f"Bearer {token}"})
 
     lines = capsys.readouterr().out.splitlines()
-    # httpx is the test client, not the API.
-    output = "\n".join(line for line in lines if json.loads(line)["logger"] != "httpx")
+    # httpx2 is the test client, not the API.
+    output = "\n".join(line for line in lines if json.loads(line)["logger"] != "httpx2")
 
     finished = [
         entry

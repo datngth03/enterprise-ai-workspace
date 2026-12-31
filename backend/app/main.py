@@ -10,7 +10,11 @@ from app.core.database import build_engine, is_database_ready
 from app.core.exceptions import ErrorResponse, register_error_handlers
 from app.core.logging import configure_logging
 from app.core.middleware import BodyLimitMiddleware, RequestMiddleware
-from app.modules.ai_gateway.service import AiGateway, build_embedding_provider
+from app.modules.ai_gateway.service import (
+    AiGateway,
+    build_embedding_provider,
+    build_llm_provider,
+)
 from app.modules.auditing.router import router as auditing_router
 from app.modules.auditing.service import record_permission_denied
 from app.modules.documents.router import router as documents_router
@@ -38,7 +42,9 @@ def create_app(
     app = FastAPI(title="Enterprise AI Workspace", lifespan=lifespan)
     app.state.engine = engine
     app.state.open_session = open_session
-    app.state.ai_gateway = AiGateway(open_session, build_embedding_provider(settings))
+    app.state.ai_gateway = AiGateway(
+        open_session, build_embedding_provider(settings), build_llm_provider(settings)
+    )
     app.state.settings = settings
     app.state.storage = LocalFileStorage(settings.storage_dir)
     # One document at a time: PDFium is not thread-safe, and the API needs the CPU as well.

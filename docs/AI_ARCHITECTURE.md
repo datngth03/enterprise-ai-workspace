@@ -21,17 +21,19 @@ class EmbeddingProvider(Protocol):
 
 | Kiểu | Trường |
 |---|---|
-| `LLMRequest` | `purpose`, `system`, `messages`, `output_schema?`, `tools?`, `max_output_tokens` |
-| `LLMResponse` | `text` hoặc `parsed` hoặc `tool_calls`, `stop_reason`, `model`, `usage` |
+| `LLMRequest` | `system`, `messages`, `max_output_tokens`, `output_schema?` (một class Pydantic); `tools?` thêm ở Phase 2 |
+| `LLMResponse` | `text`, `parsed` khi có schema, `stop_reason`, `usage`; `tool_calls` thêm ở Phase 2 |
 | `Usage` | `input_tokens`, `output_tokens`, `cache_read_tokens` |
 
-**Lỗi chung:** `ProviderTimeoutError`, `ProviderRateLimitedError`, `ProviderUnavailableError`, `ProviderRequestRejectedError` (HTTP 503); `ProviderInvalidOutputError` (HTTP 502). EAW-109 thêm lỗi cho trường hợp model từ chối trả lời.
+**Lỗi chung:** `ProviderTimeoutError`, `ProviderRateLimitedError`, `ProviderUnavailableError`, `ProviderRequestRejectedError` (HTTP 503); `ProviderInvalidOutputError`, `ProviderOutputTruncatedError`, `ProviderRefusedError` (HTTP 502).
 
-**Retry:** SDK của Anthropic đã tự retry. Gateway chỉ cấu hình nó (timeout 25 giây, retry 1 lần), không viết thêm vòng retry bên ngoài, vì hai lớp retry sẽ nhân số lần gọi và chi phí. Voyage gọi bằng HTTP trực tiếp nên provider tự thử lại đúng một lần khi gặp 429, lỗi 5xx hoặc mất kết nối.
+**Kiểm tra câu trả lời** nằm ở gateway, không ở provider. Provider chỉ dịch `stop_reason` về bốn giá trị: `complete`, `truncated`, `refused`, `invalid`; giá trị lạ tính là `invalid`. Gateway ghi token và chi phí trước, rồi mới báo lỗi, vì câu trả lời hỏng vẫn bị tính tiền. Khi model từ chối, hệ thống báo lỗi `ai_refused` chứ không tự chuyển sang model khác.
+
+**Timeout và retry:** timeout 25 giây. Cả hai provider dùng chung một lần thử lại sau 1 giây, chỉ khi gặp 429, lỗi 5xx hoặc mất kết nối. Không thử lại sau timeout: người dùng đã chờ đủ lâu, và lần gọi đầu vẫn có thể bị tính tiền. Retry có sẵn của SDK Anthropic được tắt, xem D-19.
 
 **Chi phí:** `token × đơn giá` từ một bảng giá trong config, có ngày cập nhật. Đây là ước tính; hóa đơn của provider mới là số thật.
 
-**Model.** Mặc định `claude-opus-5-6`. Lưu ý khi viết code ở EAW-109: model này luôn bật thinking, không nhận `temperature`, và phải kiểm tra `stop_reason` (`refusal`, `max_tokens`, `schema_enforcement_failed`) trước khi đọc kết quả.
+**Model.** Mặc định `claude-opus-5-6`. Model này luôn bật thinking và không nhận `temperature`. Token dùng để suy nghĩ tính vào `max_output_tokens` và tính tiền như token ra. Mức suy nghĩ đặt là `effort: medium`, sẽ xem lại bằng số đo ở EAW-111.
 
 **Embedding.** Anthropic không có embedding model. Dùng `voyage-4`, 1024 chiều, qua API.
 

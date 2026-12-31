@@ -15,7 +15,7 @@ MAY_USE = {
     "rag": {"documents", "ai_gateway", "auditing"},
 }
 PUBLIC = {"service", "contracts"}  # what one module may import from another
-AI_LIBRARIES = {"httpx", "anthropic", "voyageai"}
+AI_LIBRARIES = {"httpx", "httpx2", "anthropic", "voyageai"}
 
 
 def imports(folder: Path) -> Iterator[tuple[str, str]]:
