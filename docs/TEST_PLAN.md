@@ -1,6 +1,6 @@
 # Test Plan
 
-Trạng thái: chưa có test nào, vì chưa có code.
+Trạng thái: đã có test cho health check, migration, ràng buộc của database và seed. Các phần khác thêm dần theo từng ticket.
 
 ## 1. Các lớp test
 

@@ -2,6 +2,21 @@
 
 Mục mới nhất ở trên.
 
+## 2026-12-31: Công ty, phòng ban, người dùng (EAW-102)
+
+**Đã làm**
+- Bảng `organization`, `department`, `app_user`, `user_role` và migration `0001`.
+- `scripts/seed.py` tạo Minh An và Hải Phong với bốn user trong [TEST_PLAN.md](TEST_PLAN.md). Mật khẩu lấy từ `SEED_PASSWORD`, lưu dạng Argon2id.
+- Test chạy trên PostgreSQL thật bằng Testcontainers.
+
+**Đã kiểm tra**
+- 17 test đạt; Ruff sạch. Cả lượt mất khoảng 35 giây, phần lớn là chờ container khởi động.
+- Migration lên, xuống, lên lại được; `alembic check` không thấy khác biệt giữa model và schema.
+- Chuyển một user sang phòng ban của công ty khác bằng SQL: PostgreSQL từ chối do `fk_app_user_organization_id_department_id`.
+- Chạy seed hai lần không tạo dữ liệu trùng.
+
+**Ghi chú:** role hợp lệ nằm ở cả `Role` trong Python và `CHECK` trong database, nên thêm role mới cần kèm một migration.
+
 ## 2026-12-31: Khung dự án (EAW-101)
 
 **Đã làm**

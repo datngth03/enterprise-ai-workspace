@@ -5,17 +5,26 @@
 Cần Docker và Python 3.12 trở lên. Chạy từ thư mục gốc của repo:
 
 ```powershell
-Copy-Item .env.example .env   # đổi mật khẩu ở cả hai dòng
+Copy-Item .env.example .env   # đổi mọi giá trị change-me
 docker compose up -d --wait
 cd backend
 python -m venv .venv
 .venv\Scripts\python -m pip install -e ".[dev]"
+.venv\Scripts\python -m alembic upgrade head   # tạo bảng
+.venv\Scripts\python -m scripts.seed           # hai công ty mẫu, chạy lại không tạo trùng
 .venv\Scripts\python -m uvicorn app.main:create_app --factory --port 8010
 ```
 
 Mở http://127.0.0.1:8010/docs. `/health/live` cho biết process đang chạy, `/health/ready` cho biết database có trả lời.
 
-Kiểm tra code, chạy trong `backend`:
+Đổi schema: sửa `models.py`, rồi tạo migration, đọc lại file sinh ra và chạy nó:
+
+```powershell
+.venv\Scripts\python -m alembic revision --autogenerate --rev-id 0002 -m "mo ta ngan"
+.venv\Scripts\python -m alembic upgrade head
+```
+
+Kiểm tra code, chạy trong `backend`. Test tự bật một PostgreSQL tạm nên Docker phải đang chạy:
 
 ```powershell
 .venv\Scripts\python -m pytest
@@ -35,6 +44,7 @@ Chỉ PostgreSQL chạy trong Docker. API và UI chạy trực tiếp để sử
 |---|---|---|
 | `DATABASE_URL` | có | Mật khẩu phải trùng `POSTGRES_PASSWORD` |
 | `POSTGRES_PASSWORD` | có | Docker Compose dùng để tạo database lần đầu |
+| `SEED_PASSWORD` | khi chạy seed | Mật khẩu chung của các user mẫu, ví dụ `lan@minh-an.example` |
 | `JWT_SECRET` | từ EAW-103 | Ngẫu nhiên, ít nhất 32 byte; thiếu thì ứng dụng không khởi động |
 | `STORAGE_DIR` | từ EAW-105 | Nằm ngoài thư mục code |
 | `LLM_PROVIDER` | từ EAW-109, không bắt buộc | `fake` (mặc định) hoặc `anthropic` |

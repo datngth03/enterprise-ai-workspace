@@ -1,9 +1,29 @@
 import logging
+import uuid
+from datetime import datetime
+from typing import Annotated
 
-from sqlalchemy import Engine, create_engine, text
+from sqlalchemy import DateTime, Engine, MetaData, create_engine, func, text
 from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import DeclarativeBase, mapped_column
 
 logger = logging.getLogger(__name__)
+
+UuidPk = Annotated[uuid.UUID, mapped_column(primary_key=True, default=uuid.uuid4)]
+CreatedAt = Annotated[datetime, mapped_column(DateTime(timezone=True), server_default=func.now())]
+
+
+class Base(DeclarativeBase):
+    # Predictable constraint names let a migration drop a constraint by name.
+    metadata = MetaData(
+        naming_convention={
+            "pk": "pk_%(table_name)s",
+            "fk": "fk_%(table_name)s_%(column_0_N_name)s",
+            "uq": "uq_%(table_name)s_%(column_0_N_name)s",
+            "ck": "ck_%(table_name)s_%(constraint_name)s",
+            "ix": "ix_%(table_name)s_%(column_0_N_name)s",
+        }
+    )
 
 
 def build_engine(database_url: str) -> Engine:
