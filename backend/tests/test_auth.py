@@ -11,33 +11,13 @@ from sqlalchemy.orm import Session
 
 from app.core.auth import AuthContext, Permission, require
 from app.core.security import AccessLevel
-from app.modules.auditing.models import AuditEvent
+from app.modules.auditing.models import AuditEvent, Outcome
 from app.modules.identity import service
-from app.modules.identity.models import Role, User, UserRole
+from app.modules.identity.models import Role, UserRole
 from app.modules.organization.models import Organization
-from scripts.seed import seed
-from tests.conftest import JWT_SECRET
+from tests.helpers import ADMIN, JWT_SECRET, LAN, NAM, VY, auth, get_user, login
 
-PASSWORD = "only-used-in-tests"
-LAN, NAM = "lan@minh-an.example", "nam@minh-an.example"
-ADMIN, VY = "admin@minh-an.example", "vy@hai-phong.example"
-
-
-@pytest.fixture(autouse=True)
-def demo_companies(session: Session) -> None:
-    seed(session, PASSWORD)
-
-
-def login(client: TestClient, email: str, password: str = PASSWORD):
-    return client.post("/api/v1/auth/login", json={"email": email, "password": password})
-
-
-def auth(client: TestClient, email: str) -> dict[str, str]:
-    return {"Authorization": f"Bearer {login(client, email).json()['access_token']}"}
-
-
-def get_user(session: Session, email: str) -> User:
-    return session.scalars(select(User).where(User.email == email)).one()
+pytestmark = pytest.mark.usefixtures("demo_companies")
 
 
 # --- Login
@@ -75,7 +55,10 @@ def test_every_refused_login_looks_the_same(client: TestClient, session: Session
     ]
 
     assert {response.status_code for response in responses} == {401}
-    assert len({response.text for response in responses}) == 1
+    errors = [response.json()["error"] for response in responses]
+    assert {(error["code"], error["message"]) for error in errors} == {
+        ("invalid_credentials", "Invalid email or password")
+    }
 
 
 def test_unknown_email_costs_one_hash_too(
@@ -114,10 +97,14 @@ def test_login_works_again_after_15_minutes(client: TestClient, session: Session
 
     def make_failures_older(minutes: int) -> None:
         age = text("now() - make_interval(mins => :minutes)").bindparams(minutes=minutes)
-        session.execute(update(AuditEvent).values(created_at=age))
+        failures = AuditEvent.outcome == Outcome.FAILURE
+        session.execute(update(AuditEvent).where(failures).values(created_at=age))
+        session.commit()
 
     make_failures_older(14)
-    assert login(client, LAN).status_code == 429
+    for _ in range(5):
+        assert login(client, LAN).status_code == 429
+    # The refused attempts above are recent, but must not extend the wait.
     make_failures_older(16)
     assert login(client, LAN).status_code == 200
 

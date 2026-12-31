@@ -29,8 +29,12 @@ class Base(DeclarativeBase):
 
 
 def build_engine(database_url: str) -> Engine:
-    # pool_pre_ping replaces connections that died while idle, e.g. after a database restart.
-    return create_engine(database_url, pool_pre_ping=True, connect_args={"connect_timeout": 3})
+    return create_engine(
+        database_url,
+        pool_pre_ping=True,  # replaces connections that died while idle
+        hide_parameters=True,  # SQL errors are logged; the values in the query must not be
+        connect_args={"connect_timeout": 3},
+    )
 
 
 def get_session(request: Request) -> Iterator[Session]:

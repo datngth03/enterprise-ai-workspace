@@ -5,12 +5,18 @@ from fastapi import FastAPI, Request, Response, status
 
 from app.core.config import Settings
 from app.core.database import build_engine, is_database_ready
+from app.core.exceptions import ErrorResponse, register_error_handlers
+from app.core.logging import configure_logging
+from app.core.middleware import RequestMiddleware
+from app.modules.auditing.router import router as auditing_router
+from app.modules.auditing.service import record_permission_denied
 from app.modules.identity.router import router as identity_router
 from app.modules.identity.service import load_auth_context
 from app.modules.organization.router import router as organization_router
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
+    configure_logging()
     settings = settings or Settings()
     engine = build_engine(settings.database_url.get_secret_value())
 
@@ -23,8 +29,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.engine = engine
     app.state.settings = settings
     app.state.load_auth_context = load_auth_context
-    app.include_router(identity_router, prefix="/api/v1")
-    app.include_router(organization_router, prefix="/api/v1")
+    app.state.record_permission_denied = record_permission_denied
+    app.add_middleware(RequestMiddleware)
+    register_error_handlers(app)
+    for router in (identity_router, organization_router, auditing_router):
+        app.include_router(
+            router, prefix="/api/v1", responses={"default": {"model": ErrorResponse}}
+        )
 
     @app.get("/health/live", tags=["health"])
     def live() -> dict[str, str]:

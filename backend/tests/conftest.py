@@ -14,9 +14,10 @@ from app.core import security
 from app.core.config import Settings
 from app.core.database import get_session
 from app.main import create_app
+from scripts.seed import seed
+from tests.helpers import JWT_SECRET, PASSWORD
 
 POSTGRES_IMAGE = "pgvector/pgvector:1.0.0-pg17"  # same as docker-compose.yml
-JWT_SECRET = "test-secret-that-is-at-least-32-characters"
 ALEMBIC_INI = Path(__file__).resolve().parents[1] / "alembic.ini"
 
 
@@ -68,6 +69,13 @@ def open_session(connection: Connection) -> Session:
 def session(connection: Connection) -> Iterator[Session]:
     with open_session(connection) as session:
         yield session
+
+
+@pytest.fixture
+def demo_companies(session: Session) -> None:
+    """Lan, Nam and Admin at Minh An, Vy at Hai Phong. See TEST_PLAN.md."""
+    seed(session, PASSWORD)
+    session.commit()
 
 
 @pytest.fixture

@@ -6,8 +6,10 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
 
 from app.core.auth import AuthContext
+from app.core.exceptions import AppError
 from app.core.security import AccessLevel, hash_password, verify_password
 from app.modules.auditing import service as auditing
+from app.modules.auditing.service import Outcome
 from app.modules.identity.models import Role, User
 from app.modules.identity.permissions import ROLE_PERMISSIONS
 from app.modules.organization import service as organizations
@@ -18,39 +20,48 @@ FAILED_LOGIN_WINDOW = timedelta(minutes=15)
 _UNKNOWN_USER_HASH = hash_password(secrets.token_urlsafe())
 
 
-class InvalidCredentialsError(Exception):
-    """Unknown email, wrong password or locked account. Callers must not tell which."""
+class InvalidCredentialsError(AppError):
+    """Unknown email, wrong password or locked account. The response does not say which."""
+
+    status_code = 401
+    code = "invalid_credentials"
+    message = "Invalid email or password"
 
 
-class TooManyLoginAttemptsError(Exception):
-    pass
+class TooManyLoginAttemptsError(AppError):
+    status_code = 429
+    code = "too_many_login_attempts"
+    message = "Too many failed logins, try again later"
 
 
 def login(session: Session, email: str, password: str) -> uuid.UUID:
     """Return the ID of the user these credentials belong to."""
     email = email.lower()
+    user = session.scalar(select(User).where(func.lower(User.email) == email))
+    user_id = user.id if user else None
+    organization_id = user.organization_id if user else None
+
+    def finish(outcome: Outcome) -> None:
+        auditing.record_login(
+            session,
+            email=email,
+            user_id=user_id,
+            organization_id=organization_id,
+            outcome=outcome,
+        )
+        session.commit()  # before raising, otherwise the event would be rolled back
+
     if auditing.count_failed_logins(session, email, FAILED_LOGIN_WINDOW) >= MAX_FAILED_LOGINS:
+        finish(Outcome.DENIED)
         raise TooManyLoginAttemptsError
 
-    user = session.scalar(select(User).where(func.lower(User.email) == email))
     # Hash something for an unknown email too, so the response time does not reveal real emails.
     password_matches = verify_password(user.password_hash if user else _UNKNOWN_USER_HASH, password)
-    user_id = user.id if user else None
-    succeeded = (
-        user_id is not None and password_matches and load_auth_context(session, user_id) is not None
-    )
-
-    auditing.record_login(
-        session,
-        email=email,
-        user_id=user_id,
-        organization_id=user.organization_id if user else None,
-        succeeded=succeeded,
-    )
-    session.commit()  # before raising, otherwise the failed attempt would be rolled back
-
-    if user_id is None or not succeeded:
+    if user_id is None or not password_matches or load_auth_context(session, user_id) is None:
+        finish(Outcome.FAILURE)
         raise InvalidCredentialsError
+
+    finish(Outcome.SUCCESS)
     return user_id
 
 

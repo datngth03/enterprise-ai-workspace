@@ -54,7 +54,7 @@ enterprise-ai-workspace/
   backend/
     app/
       main.py
-      core/            config.py security.py auth.py database.py schemas.py exceptions.py logging.py
+      core/            config.py security.py auth.py database.py schemas.py exceptions.py logging.py middleware.py
       modules/
         identity/      router.py schemas.py service.py models.py permissions.py
         organization/  router.py service.py models.py

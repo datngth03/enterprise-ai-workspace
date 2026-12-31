@@ -2,6 +2,19 @@
 
 Mục mới nhất ở trên.
 
+## 2026-12-31: Lỗi, log và audit (EAW-104)
+
+**Đã làm**
+- Mỗi request có một `X-Request-ID`, xuất hiện trong response, log và `audit_event`.
+- Mọi lỗi dùng chung một định dạng. Service ném lớp con của `AppError`, router không phải chuyển đổi lỗi.
+- Log JSON, mỗi request một dòng; log của Uvicorn cũng đi qua định dạng này.
+- Audit khi thiếu permission và khi đăng nhập lúc đang bị chặn; `GET /audit-events` cho `org_admin`.
+
+**Đã kiểm tra**
+- 78 test đạt; Ruff sạch. Cố tình cài 8 lỗi vào một bản sao: lần đầu test bỏ sót một lỗi (lần bị chặn làm kéo dài thời gian khóa), đã siết lại test và bắt được cả 8.
+- Chạy API thật trên một database tạm rồi đổi tên một bảng để gây lỗi 500 thật: response không lộ chi tiết, tìm theo `request_id` trong log ra đúng lỗi, server vẫn chạy tiếp.
+- Toàn bộ log là JSON hợp lệ, không chứa mật khẩu hay token.
+
 ## 2026-12-31: Đăng nhập và phân quyền (EAW-103)
 
 **Đã làm**

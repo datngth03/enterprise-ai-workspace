@@ -8,8 +8,8 @@ Bản thiết kế. Khi có code, OpenAPI tại `/docs` là nguồn chính xác;
 - `Authorization: Bearer <access token>` cho mọi endpoint, trừ login và health.
 - Client không bao giờ gửi `organization_id`. Server lấy từ user đã xác thực.
 - Danh sách: `?limit=20&offset=0`, tối đa 100, trả `{"items": [...], "total": n}`.
-- Mọi response có header `X-Request-ID`.
-- Lỗi: `{"error": {"code": "document_not_found", "message": "...", "request_id": "..."}}`
+- Mọi response có header `X-Request-ID`. Server luôn tự tạo mã này, không nhận mã từ client.
+- Lỗi: `{"error": {"code": "document_not_found", "message": "...", "request_id": "..."}}`. Riêng `/health/ready` giữ dạng `{"status": ...}`.
 
 | HTTP | Khi nào |
 |---|---|
@@ -38,7 +38,7 @@ Bản thiết kế. Khi có code, OpenAPI tại `/docs` là nguồn chính xác;
 | `POST /knowledge/search` | `knowledge.ask` | `{query, limit}` → chunk và điểm |
 | `POST /knowledge/ask` | `knowledge.ask` | Xem dưới |
 | `GET /usage/summary` | `usage.read` | Token, chi phí theo ngày và model |
-| `GET /audit-events` | `audit.read` | Lọc theo action, user, thời gian |
+| `GET /audit-events` | `audit.read` | Mới nhất trước. Lọc `action`, `actor_user_id`, `since`, `until` (thời gian có múi giờ) |
 | `GET /health/live`, `GET /health/ready` | công khai, ngoài `/api/v1` | `ready` có kiểm tra database |
 
 Người upload chỉ được đặt classification không quá clearance của mình, và department là của mình hoặc toàn công ty. `PATCH` chịu cùng luật.

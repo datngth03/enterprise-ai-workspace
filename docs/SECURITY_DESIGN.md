@@ -77,4 +77,8 @@ Nội dung chunk được gửi tới nhà cung cấp embedding và LLM. Quy t�
 
 `audit_event` trả lời: ai, làm gì, với đối tượng nào, kết quả, lúc nào, `request_id` nào. Không chứa mật khẩu, token, nội dung câu hỏi hay nội dung tài liệu. Câu hỏi và câu trả lời lưu ở `knowledge_query`.
 
-Log ứng dụng là JSON, có `request_id`, không ghi body của request.
+- Đăng nhập sai không có `actor_user_id`, vì chỉ biết tài khoản nào bị thử, không biết ai thử. Tài khoản đó nằm ở `resource_id`.
+- Thiếu permission và đăng nhập khi đang bị chặn đều được ghi với `outcome = denied`.
+- Đăng nhập bằng email không thuộc công ty nào thì `organization_id` là NULL, và không admin nào thấy qua API.
+
+Log ứng dụng là JSON, có `request_id`, không ghi body hay query string của request. Lỗi SQL được ghi không kèm giá trị tham số (`hide_parameters`), vì giá trị đó có thể là nội dung tài liệu. Lỗi 422 nêu tên trường và quy tắc, không lặp lại giá trị user đã gửi.

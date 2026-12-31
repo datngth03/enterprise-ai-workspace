@@ -6,10 +6,11 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Annotated
 
-from fastapi import Depends, HTTPException, Request, status
+from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from app.core.database import SessionDep
+from app.core.exceptions import NotAuthenticatedError, PermissionDeniedError
 from app.core.security import AccessLevel, read_access_token
 
 
@@ -45,14 +46,10 @@ def get_auth_context(
         secret = request.app.state.settings.jwt_secret.get_secret_value()
         user_id = read_access_token(credentials.credentials, secret)
         if user_id:
-            # main.py plugs in the identity module here, because core may not import modules.
+            # main.py plugs in module functions here, because core may not import modules.
             context = request.app.state.load_auth_context(session, user_id)
     if context is None:
-        raise HTTPException(
-            status.HTTP_401_UNAUTHORIZED,
-            "Not authenticated",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
+        raise NotAuthenticatedError
     return context
 
 
@@ -62,9 +59,10 @@ CurrentUser = Annotated[AuthContext, Depends(get_auth_context)]
 def require(permission: Permission) -> Callable[[AuthContext], AuthContext]:
     """Dependency for endpoints that need a permission: Depends(require(Permission.X))."""
 
-    def check(context: CurrentUser) -> AuthContext:
+    def check(request: Request, context: CurrentUser, session: SessionDep) -> AuthContext:
         if permission not in context.permissions:
-            raise HTTPException(status.HTTP_403_FORBIDDEN, "Permission denied")
+            request.app.state.record_permission_denied(session, context, permission)
+            raise PermissionDeniedError
         return context
 
     return check

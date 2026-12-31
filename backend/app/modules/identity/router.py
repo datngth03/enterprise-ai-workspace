@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException, Request, status
+from fastapi import APIRouter, Request
 
 from app.core.auth import CurrentUser
 from app.core.database import SessionDep
@@ -14,14 +14,7 @@ router = APIRouter(tags=["identity"])
 
 @router.post("/auth/login")
 def login(body: LoginRequest, request: Request, session: SessionDep) -> LoginResponse:
-    try:
-        user_id = service.login(session, body.email, body.password.get_secret_value())
-    except service.InvalidCredentialsError:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid email or password") from None
-    except service.TooManyLoginAttemptsError:
-        raise HTTPException(
-            status.HTTP_429_TOO_MANY_REQUESTS, "Too many failed logins, try again later"
-        ) from None
+    user_id = service.login(session, body.email, body.password.get_secret_value())
     secret = request.app.state.settings.jwt_secret.get_secret_value()
     return LoginResponse(
         access_token=create_access_token(user_id, secret),

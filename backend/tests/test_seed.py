@@ -6,8 +6,7 @@ from app.core.security import AccessLevel
 from app.modules.identity.models import User
 from app.modules.organization.models import Department, Organization
 from scripts.seed import seed
-
-PASSWORD = "only-used-in-tests"
+from tests.helpers import PASSWORD
 
 
 def test_seed_creates_the_users_of_the_test_plan(session: Session) -> None:

@@ -19,6 +19,8 @@ Mở http://127.0.0.1:8010/docs. `/health/live` cho biết process đang chạy,
 
 Thử đăng nhập trong trang `/docs`: gọi `POST /api/v1/auth/login` với `lan@minh-an.example` và mật khẩu `SEED_PASSWORD`, chép `access_token`, bấm **Authorize** rồi dán vào. Sau đó gọi `GET /api/v1/me`.
 
+Khi API trả lỗi, lấy `request_id` trong response rồi tìm mã đó trong log của API để thấy nguyên nhân.
+
 Đổi schema: sửa `models.py`, rồi tạo migration, đọc lại file sinh ra và chạy nó:
 
 ```powershell

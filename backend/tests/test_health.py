@@ -5,7 +5,7 @@ from sqlalchemy import create_engine
 
 from app.core.config import Settings
 from app.main import create_app
-from tests.conftest import JWT_SECRET
+from tests.helpers import JWT_SECRET
 
 # Nothing listens on port 1, so connecting fails at once.
 UNREACHABLE_DATABASE = "postgresql+psycopg://eaw:not-a-real-password@127.0.0.1:1/eaw"
