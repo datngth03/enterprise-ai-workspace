@@ -1,0 +1,79 @@
+# API Specification
+
+Bản thiết kế. Khi có code, OpenAPI tại `/docs` là nguồn chính xác; file này giữ quy ước và ý định.
+
+## 1. Quy ước
+
+- Tiền tố `/api/v1`. JSON, `snake_case`, thời gian ISO 8601 UTC.
+- `Authorization: Bearer <access token>` cho mọi endpoint, trừ login và health.
+- Client không bao giờ gửi `organization_id`. Server lấy từ user đã xác thực.
+- Danh sách: `?limit=20&offset=0`, tối đa 100, trả `{"items": [...], "total": n}`.
+- Mọi response có header `X-Request-ID`.
+- Lỗi: `{"error": {"code": "document_not_found", "message": "...", "request_id": "..."}}`
+
+| HTTP | Khi nào |
+|---|---|
+| 401 | Thiếu token, token sai hoặc hết hạn |
+| 403 | Thiếu permission cho **hành động**, ví dụ `employee` upload |
+| 404 | Không có, hoặc có nhưng user không được biết là có |
+| 409 | Sai trạng thái, ví dụ xử lý lại tài liệu đang `ready` |
+| 413, 415, 422 | File quá lớn, sai loại, dữ liệu không hợp lệ |
+| 429 | Vượt giới hạn đăng nhập hoặc số câu hỏi |
+| 502, 503 | Provider AI trả kết quả hỏng, hoặc quá tải hay timeout |
+
+## 2. Phase 1
+
+| Method và path | Permission | Ghi chú |
+|---|---|---|
+| `POST /auth/login` | công khai | `{email, password}` → `{access_token, expires_in}` |
+| `GET /me` | đã đăng nhập | User, organization, department, roles, clearance |
+| `GET /departments` | đã đăng nhập | Để chọn khi upload |
+| `POST /documents` | `document.upload` | Multipart: `file`, `title`, `department_id?`, `classification`. Trả 202 |
+| `GET /documents` | `document.read` | Lọc `status`, `department_id` |
+| `GET /documents/{id}` | `document.read` | Kèm trạng thái version hiện tại |
+| `PATCH /documents/{id}` | `document.manage` | Title, department, classification |
+| `DELETE /documents/{id}` | `document.manage` | Soft delete, biến mất khỏi tìm kiếm ngay |
+| `GET /documents/{id}/file` | `document.read` | `Content-Disposition: attachment` |
+| `POST /documents/{id}/reprocess` | `document.manage` | Chỉ khi `failed` hoặc kẹt quá 10 phút |
+| `POST /knowledge/search` | `knowledge.ask` | `{query, limit}` → chunk và điểm |
+| `POST /knowledge/ask` | `knowledge.ask` | Xem dưới |
+| `GET /usage/summary` | `usage.read` | Token, chi phí theo ngày và model |
+| `GET /audit-events` | `audit.read` | Lọc theo action, user, thời gian |
+| `GET /health/live`, `GET /health/ready` | công khai, ngoài `/api/v1` | `ready` có kiểm tra database |
+
+Người upload chỉ được đặt classification không quá clearance của mình, và department là của mình hoặc toàn công ty. `PATCH` chịu cùng luật.
+
+`POST /knowledge/ask`:
+
+```json
+{ "question": "Nhân viên chính thức được nghỉ phép bao nhiêu ngày?" }
+```
+
+```json
+{
+  "query_id": "5f0c...",
+  "outcome": "answered",
+  "segments": [
+    { "text": "Nhân viên chính thức có 12 ngày phép mỗi năm.", "citations": [1] }
+  ],
+  "citations": [
+    {
+      "number": 1,
+      "document_id": "a1b2...",
+      "document_title": "Nội quy lao động",
+      "version_no": 1,
+      "page": 7,
+      "heading": "Điều 12. Nghỉ hằng năm",
+      "quote": "được nghỉ 12 ngày làm việc hưởng nguyên lương"
+    }
+  ]
+}
+```
+
+`outcome` là `answered` hoặc `insufficient_context`. Trường hợp sau có `segments` rỗng, và thông báo cố định không gợi ý rằng có tài liệu bị ẩn.
+
+## 3. Phase sau
+
+- **Phase 2:** `/auth/refresh`, `/auth/logout`, `/users`, `/documents/{id}/versions`, `/customers`, `/products`, `/quotations`, `/quotations/{id}/submit`, `/approvals/{id}/approve`, `/approvals/{id}/reject`, `/assistants/quotation/messages`, MCP tại `/mcp`.
+- **Phase 3:** `/purchase-orders`, `/supplier-invoices`, `/supplier-invoices/{id}/discrepancies`, `/supplier-invoices/{id}/confirm`.
+- **Phase 4:** `/prompts`, `/prompts/{name}/versions`, `/ai/models`, `/budgets`, `/reports/{report_type}`.
