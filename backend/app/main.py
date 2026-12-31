@@ -1,7 +1,9 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
+from anyio import CapacityLimiter
 from fastapi import FastAPI, Request, Response, status
+from sqlalchemy.orm import Session
 
 from app.core.config import Settings
 from app.core.database import build_engine, is_database_ready
@@ -29,8 +31,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(title="Enterprise AI Workspace", lifespan=lifespan)
     app.state.engine = engine
+    app.state.open_session = lambda: Session(engine)
     app.state.settings = settings
     app.state.storage = LocalFileStorage(settings.storage_dir)
+    # One document at a time: PDFium is not thread-safe, and the API needs the CPU as well.
+    app.state.processing_limiter = CapacityLimiter(1)
     app.state.load_auth_context = load_auth_context
     app.state.record_permission_denied = record_permission_denied
     app.add_middleware(BodyLimitMiddleware)

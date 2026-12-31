@@ -84,7 +84,7 @@ def library(client: TestClient, session: Session) -> dict[str, uuid.UUID]:
                         size_bytes=stored.size_bytes,
                         sha256=stored.sha256,
                         storage_key=stored.key,
-                        status=DocumentStatus.UPLOADED,
+                        status=DocumentStatus.FAILED,  # so that it may be processed again
                     )
                 )
                 ids[name] = document.id
@@ -103,6 +103,7 @@ def requests_for(document_id: uuid.UUID) -> dict[str, tuple[str, str, dict | Non
         "GET /{document_id}": ("GET", f"{URL}/{document_id}", None),
         "GET /{document_id}/file": ("GET", f"{URL}/{document_id}/file", None),
         "PATCH /{document_id}": ("PATCH", f"{URL}/{document_id}", {"title": "changed"}),
+        "POST /{document_id}/reprocess": ("POST", f"{URL}/{document_id}/reprocess", None),
         "DELETE /{document_id}": ("DELETE", f"{URL}/{document_id}", None),
     }
 
@@ -139,7 +140,7 @@ def test_every_other_way_in_follows_the_same_rule(
         for endpoint, (method, url, body) in requests_for(document_id).items():
             response = client.request(method, url, headers=headers, json=body)
             if name in EXPECTED[email]:
-                assert response.status_code in (200, 204), (endpoint, name)
+                assert response.status_code in (200, 202, 204), (endpoint, name)
             else:
                 assert response.status_code == 404, (endpoint, name)
                 error = response.json()["error"]
@@ -164,7 +165,7 @@ def test_filters_never_reveal_hidden_documents(
         "MinhAn-HR-2",
     }
     assert titles(department_id=sales) == set()
-    assert titles(status="uploaded") == EXPECTED[LAN]
+    assert titles(status="failed") == EXPECTED[LAN]
     assert titles(status="ready") == set()
 
 

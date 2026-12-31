@@ -2,6 +2,26 @@
 
 Mục mới nhất ở trên.
 
+## 2026-12-31: Trích text và chia chunk (EAW-106)
+
+**Đã làm**
+- Trích text từ PDF (`pypdfium2`) và DOCX (`python-docx`), chuẩn hóa Unicode NFC, chia chunk có số trang và tiêu đề mục.
+- Bảng `document_chunk` và migration `0004`.
+- Xử lý nền sau khi upload; `POST /documents/{id}/reprocess` cho tài liệu lỗi hoặc bị kẹt.
+- Tài liệu `restricted` đạt `ready` nhưng không có chunk.
+
+**Phát hiện khi thử**
+- Word ghi cả chân trang lên đầu phần text của mỗi trang, nên phải tìm dòng lặp ở cả hai đầu trang.
+- FastAPI giữ kết nối database cho tới khi việc nền xong. Đã sửa để trả kết nối trước.
+- DOCX 125 KB có thể tốn hơn 700 MB RAM khi đọc. Đã giới hạn lượng XML.
+
+**Đã kiểm tra**
+- 173 test đạt; Ruff sạch. Cố tình cài 19 lỗi vào bản sao: lần đầu test bỏ sót một lỗi (số tiền bị nhầm là số trang), đã siết lại test và bắt được cả 19.
+- PDF do Word và Edge xuất: đủ dấu tiếng Việt, đúng thứ tự trên trang hai cột.
+- Chạy API thật: 60 lượt upload cùng lúc xong trong 18 giây, trong lúc đó `GET /me` vẫn trả lời với trung vị 29 ms (lúc rảnh 22 ms). Tắt đột ngột server khi đang xử lý, bật lại: 11 tài liệu bị kẹt đều xử lý lại được, không trùng chunk.
+
+**Chưa kiểm tra:** PDF tiếng Việt lấy từ thực tế; các file thử đều tự tạo.
+
 ## 2026-12-31: Tài liệu và quyền xem (EAW-105)
 
 **Đã làm**

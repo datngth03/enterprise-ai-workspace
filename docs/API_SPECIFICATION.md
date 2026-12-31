@@ -34,14 +34,24 @@ Bản thiết kế. Khi có code, OpenAPI tại `/docs` là nguồn chính xác;
 | `PATCH /documents/{id}` | `document.manage` | Title, department, classification |
 | `DELETE /documents/{id}` | `document.manage` | Soft delete, biến mất khỏi tìm kiếm ngay |
 | `GET /documents/{id}/file` | `document.read` | `Content-Disposition: attachment` |
-| `POST /documents/{id}/reprocess` | `document.manage` | Chỉ khi `failed` hoặc kẹt quá 10 phút |
+| `POST /documents/{id}/reprocess` | `document.manage` | Trả 202. Chỉ khi `failed` hoặc kẹt quá 10 phút, ngoài ra 409 |
 | `POST /knowledge/search` | `knowledge.ask` | `{query, limit}` → chunk và điểm |
 | `POST /knowledge/ask` | `knowledge.ask` | Xem dưới |
 | `GET /usage/summary` | `usage.read` | Token, chi phí theo ngày và model |
 | `GET /audit-events` | `audit.read` | Mới nhất trước. Lọc `action`, `actor_user_id`, `since`, `until` (thời gian có múi giờ) |
 | `GET /health/live`, `GET /health/ready` | công khai, ngoài `/api/v1` | `ready` có kiểm tra database |
 
-Người upload chỉ được đặt classification không quá clearance của mình, và department là của mình hoặc toàn công ty. `PATCH` chịu cùng luật. Trong `PATCH`, trường không gửi thì giữ nguyên, còn `department_id: null` nghĩa là chia sẻ cho toàn công ty.
+Người upload chỉ được đặt classification không quá clearance của mình, và department là của mình hoặc toàn công ty. `PATCH` chịu cùng luật. Trong `PATCH`, trường không gửi thì giữ nguyên, còn `department_id: null` nghĩa là chia sẻ cho toàn công ty. Hạ classification từ `restricted` xuống thì tài liệu tự được xử lý lại.
+
+`error_code` của tài liệu `failed`:
+
+| Mã | Nghĩa |
+|---|---|
+| `no_text_layer` | Bản scan hoặc file không có chữ. Cần OCR (Phase 3) |
+| `password_protected` | PDF đặt mật khẩu |
+| `unreadable_file` | File hỏng |
+| `document_too_long` | Quá 500 trang, 2 triệu ký tự, hoặc DOCX có quá 20 MB XML |
+| `processing_failed` | Lỗi của hệ thống, xem log theo `request_id` rồi xử lý lại |
 
 `POST /knowledge/ask`:
 

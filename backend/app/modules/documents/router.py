@@ -1,9 +1,10 @@
 import uuid
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from typing import Annotated, BinaryIO
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, Form, Request, UploadFile, status
+from anyio import to_thread
+from fastapi import APIRouter, BackgroundTasks, Depends, Form, Request, UploadFile, status
 from fastapi.responses import StreamingResponse
 
 from app.core.auth import AuthContext, Permission, require
@@ -12,6 +13,7 @@ from app.core.schemas import Page, PageLimit, PageOffset
 from app.core.security import AccessLevel
 from app.modules.documents import service
 from app.modules.documents.models import DocumentStatus
+from app.modules.documents.processing import process_version
 from app.modules.documents.schemas import DocumentOut, DocumentUpdate, Title, VersionOut
 from app.modules.documents.service import CurrentDocument
 from app.modules.documents.storage import CHUNK_BYTES, FileStorage
@@ -30,11 +32,39 @@ def get_storage(request: Request) -> FileStorage:
 StorageDep = Annotated[FileStorage, Depends(get_storage)]
 
 
+def get_processor(
+    request: Request, background_tasks: BackgroundTasks
+) -> Callable[[CurrentDocument], None]:
+    """Return a function that has a waiting document processed once the response is sent."""
+    state = request.app.state
+
+    async def run(version_id: uuid.UUID) -> None:
+        # Waiting for the limiter here takes no thread. A plain background function would take one
+        # for each waiting document, and with 40 of them the API could not answer anyone.
+        await to_thread.run_sync(
+            process_version,
+            state.open_session,
+            state.storage,
+            version_id,
+            limiter=state.processing_limiter,
+        )
+
+    def process_if_waiting(current: CurrentDocument) -> None:
+        if current.version.status == DocumentStatus.UPLOADED:
+            background_tasks.add_task(run, current.version.id)
+
+    return process_if_waiting
+
+
+ProcessorDep = Annotated[Callable[[CurrentDocument], None], Depends(get_processor)]
+
+
 @router.post("", status_code=status.HTTP_202_ACCEPTED)
 def upload_document(
     context: Uploader,
     session: SessionDep,
     storage: StorageDep,
+    process_if_waiting: ProcessorDep,
     file: UploadFile,
     title: Annotated[Title, Form()],
     classification: Annotated[AccessLevel, Form()],
@@ -51,6 +81,7 @@ def upload_document(
         department_id=department_id,
         classification=classification,
     )
+    process_if_waiting(current)
     return _to_response(current)
 
 
@@ -95,10 +126,26 @@ def download_file(
 
 @router.patch("/{document_id}")
 def update_document(
-    context: Manager, session: SessionDep, document_id: uuid.UUID, body: DocumentUpdate
+    context: Manager,
+    session: SessionDep,
+    process_if_waiting: ProcessorDep,
+    document_id: uuid.UUID,
+    body: DocumentUpdate,
 ) -> DocumentOut:
     changes = body.model_dump(exclude_unset=True)
-    return _to_response(service.update_document(session, context, document_id, changes))
+    current = service.update_document(session, context, document_id, changes)
+    process_if_waiting(current)
+    return _to_response(current)
+
+
+@router.post("/{document_id}/reprocess", status_code=status.HTTP_202_ACCEPTED)
+def reprocess_document(
+    context: Manager, session: SessionDep, process_if_waiting: ProcessorDep, document_id: uuid.UUID
+) -> DocumentOut:
+    """Only for a document that failed, or that is stuck for more than 10 minutes."""
+    current = service.reprocess_document(session, context, document_id)
+    process_if_waiting(current)
+    return _to_response(current)
 
 
 @router.delete("/{document_id}", status_code=status.HTTP_204_NO_CONTENT)

@@ -219,7 +219,7 @@ def test_every_endpoint_except_login_needs_a_token(client: TestClient) -> None:
             url = re.sub(r"{\w+}", str(uuid.uuid4()), path)
             assert client.request(method, url).status_code == 401, f"{method} {path}"
             checked += 1
-    assert checked >= 9
+    assert checked >= 10
 
 
 # --- Permissions, copied by hand from REQUIREMENTS.md

@@ -88,3 +88,28 @@ class DocumentVersion(Base):
     page_count: Mapped[int | None] = mapped_column(Integer)
     processing_started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[CreatedAt]
+
+
+class DocumentChunk(Base):
+    """A searchable piece of a version. Who may read it is decided by its document, always."""
+
+    __tablename__ = "document_chunk"
+    __table_args__ = (
+        UniqueConstraint("document_version_id", "ordinal"),
+        ForeignKeyConstraint(
+            ["organization_id", "document_version_id"],
+            ["document_version.organization_id", "document_version.id"],
+            ondelete="CASCADE",
+        ),
+        CheckConstraint("page_from <= page_to", name="pages"),
+        Index(None, "organization_id"),
+    )
+
+    id: Mapped[UuidPk]
+    organization_id: Mapped[uuid.UUID]
+    document_version_id: Mapped[uuid.UUID]
+    ordinal: Mapped[int] = mapped_column(Integer)
+    page_from: Mapped[int | None] = mapped_column(Integer)  # PDF only
+    page_to: Mapped[int | None] = mapped_column(Integer)
+    heading: Mapped[str | None] = mapped_column(Text)
+    content: Mapped[str] = mapped_column(Text)

@@ -58,7 +58,7 @@ enterprise-ai-workspace/
       modules/
         identity/      router.py schemas.py service.py models.py permissions.py
         organization/  router.py service.py models.py
-        documents/     router.py schemas.py service.py models.py access.py storage.py file_check.py extraction.py chunking.py search.py
+        documents/     router.py schemas.py service.py models.py access.py storage.py file_check.py extraction.py chunking.py processing.py search.py
         ai_gateway/    contracts.py service.py models.py providers/{fake,anthropic,voyage}.py
         rag/           router.py schemas.py service.py models.py citations.py prompts/
         auditing/      router.py schemas.py service.py models.py
@@ -103,6 +103,12 @@ Trạng thái của `document_version`: `uploaded → processing → ready` ho�
 3. Chạy nền: trích text theo trang, chuẩn hóa Unicode NFC, chia chunk, gọi embedding theo lô, ghi chunk và đổi trạng thái trong một transaction.
 
 Phase 1 dùng `BackgroundTasks` của FastAPI. **Đánh đổi:** server tắt giữa chừng thì tài liệu kẹt ở `processing`; quá 10 phút coi như lỗi và cho xử lý lại. Việc trích PDF cũng chiếm CPU của process API. Phase 3 chuyển đúng hàm đó sang Celery và RabbitMQ, khi OCR làm việc nền đủ nặng.
+
+Ba điều giữ cho API không bị nghẽn khi nhiều người upload cùng lúc:
+
+- **Mỗi lúc chỉ xử lý một tài liệu.** Thư viện PDFium không cho hai luồng gọi cùng lúc, và API cũng cần CPU. Tài liệu đang chờ không chiếm luồng nào.
+- **Trả kết nối database trước khi chạy nền.** Mặc định FastAPI đóng session sau khi việc nền xong, nên khoảng 15 lượt upload là hết kết nối. `SessionDep` dùng `scope="function"` để đóng sớm.
+- **Lượt chạy cũ không ghi đè lượt mới.** Mỗi lượt nhận việc bằng một câu `UPDATE` và nhớ `processing_started_at`; khi ghi kết quả mà mốc này đã đổi thì bỏ kết quả.
 
 DOCX không có số trang cố định, nên trích dẫn DOCX dùng tiêu đề mục thay cho số trang.
 

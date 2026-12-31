@@ -30,14 +30,17 @@ class RequestMiddleware:
         request_id = uuid.uuid4().hex
         token = request_id_var.set(request_id)
         started = time.perf_counter()
+        finished: float | None = None
         status: int | None = None
 
         async def send_with_id(message: Message) -> None:
-            nonlocal status
+            nonlocal status, finished
             if message["type"] == "http.response.start":
                 status = message["status"]
                 MutableHeaders(scope=message)["X-Request-ID"] = request_id
             await send(message)
+            if message["type"] == "http.response.body" and not message.get("more_body"):
+                finished = time.perf_counter()  # background work after this is not the request
 
         try:
             await self.app(scope, receive, send_with_id)
@@ -51,7 +54,7 @@ class RequestMiddleware:
                 "method": scope["method"],
                 "path": scope["path"],  # without the query string, which may hold search terms
                 "status": status,
-                "duration_ms": round((time.perf_counter() - started) * 1000),
+                "duration_ms": round(((finished or time.perf_counter()) - started) * 1000),
             }
             logger.info("Request finished", extra={"fields": fields})
             request_id_var.reset(token)

@@ -12,7 +12,6 @@ from testcontainers.community.postgres import PostgresContainer
 
 from app.core import security
 from app.core.config import Settings
-from app.core.database import get_session
 from app.main import create_app
 from scripts.seed import seed
 from tests.helpers import JWT_SECRET, PASSWORD
@@ -90,10 +89,6 @@ def client(connection: Connection, postgres_url: str, tmp_path: Path) -> TestCli
         )
     )
 
-    def session_per_request() -> Iterator[Session]:
-        # Like production: whatever a request forgets to commit is lost.
-        with open_session(connection) as session:
-            yield session
-
-    app.dependency_overrides[get_session] = session_per_request
+    # A new session every time, like production: whatever is not committed is lost.
+    app.state.open_session = lambda: open_session(connection)
     return TestClient(app)

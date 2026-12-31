@@ -33,6 +33,13 @@ def upload(
     )
 
 
+def upload_and_get(client: TestClient, **fields: object) -> dict:
+    """The document as it is after the processing that follows the upload."""
+    response = upload(client, **fields)
+    assert response.status_code == 202, response.text
+    return client.get(f"{URL}/{response.json()['id']}", headers=auth(client, LAN)).json()
+
+
 def assert_nothing_was_kept(client: TestClient, session: Session) -> None:
     assert list(client.app.state.storage._root.iterdir()) == []
     assert session.scalar(select(func.count()).select_from(Document)) == 0
@@ -178,7 +185,7 @@ def test_upload_and_update_cannot_go_beyond_own_rights(
     assert (refused.status_code, refused.json()["error"]["code"]) == (403, code)
     assert_nothing_was_kept(client, session)
 
-    document = upload(client).json()
+    document = upload_and_get(client)
     url = f"{URL}/{document['id']}"
     refused = client.patch(url, headers=auth(client, LAN), json=fields)
     assert (refused.status_code, refused.json()["error"]["code"]) == (403, code)
@@ -222,7 +229,7 @@ def test_bad_fields_get_422(client: TestClient, session: Session, fields: dict) 
 
 def test_update_changes_only_what_is_sent(client: TestClient, session: Session) -> None:
     own = str(get_user(session, LAN).department_id)
-    before = upload(client, department_id=own, classification=2).json()
+    before = upload_and_get(client, department_id=own, classification=2)
     url, headers = f"{URL}/{before['id']}", auth(client, LAN)
 
     after = client.patch(url, headers=headers, json={"title": "Tên mới"}).json()

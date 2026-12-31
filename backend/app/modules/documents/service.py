@@ -1,8 +1,9 @@
 import unicodedata
 import uuid
+from datetime import timedelta
 from typing import Any, BinaryIO, NamedTuple
 
-from sqlalchemy import and_, exists, func, select
+from sqlalchemy import and_, exists, func, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.core.auth import AuthContext, Permission
@@ -36,10 +37,18 @@ class DepartmentNotAllowedError(AppError):
     message = "Choose your own department, or none for the whole company"
 
 
+class DocumentNotReprocessableError(AppError):
+    status_code = 409
+    code = "document_not_reprocessable"
+    message = "Only a document that failed, or is stuck for 10 minutes, can be processed again"
+
+
 class CurrentDocument(NamedTuple):
     document: Document
     version: DocumentVersion
 
+
+STUCK_AFTER = timedelta(minutes=10)
 
 _current_version = and_(DocumentVersion.document_id == Document.id, DocumentVersion.is_current)
 
@@ -168,10 +177,51 @@ def update_document(
         _check_department(context, changes["department_id"])
     if "classification" in changes:
         _check_classification(context, changes["classification"])
+    was_restricted = current.document.classification == AccessLevel.RESTRICTED
     for name, value in changes.items():
         setattr(current.document, name, value)
+    if was_restricted and current.document.classification != AccessLevel.RESTRICTED:
+        # Restricted documents have no chunks, so this one has to be processed again.
+        session.execute(
+            update(DocumentVersion)
+            .where(
+                DocumentVersion.id == current.version.id,
+                DocumentVersion.status != DocumentStatus.FAILED,
+            )
+            .values(status=DocumentStatus.UPLOADED)
+        )
     # Names only: an admin may read the audit log without being allowed to see the document.
     _audit(session, context, action, document_id, detail={"changed": sorted(changes)})
+    session.commit()
+    return current
+
+
+def reprocess_document(
+    session: Session, context: AuthContext, document_id: uuid.UUID
+) -> CurrentDocument:
+    """Put a failed document back in line, or one whose processing died with the server."""
+    action = "document.reprocess"
+    current = get_document(session, context, document_id, action)
+    last_sign_of_life = func.coalesce(
+        DocumentVersion.processing_started_at, DocumentVersion.created_at
+    )
+    result = session.execute(
+        update(DocumentVersion)
+        .where(
+            DocumentVersion.id == current.version.id,
+            or_(
+                DocumentVersion.status == DocumentStatus.FAILED,
+                and_(
+                    DocumentVersion.status != DocumentStatus.READY,
+                    last_sign_of_life < func.now() - STUCK_AFTER,
+                ),
+            ),
+        )
+        .values(status=DocumentStatus.UPLOADED, error_code=None)
+    )
+    if not result.rowcount:
+        raise DocumentNotReprocessableError
+    _audit(session, context, action, document_id)
     session.commit()
     return current
 

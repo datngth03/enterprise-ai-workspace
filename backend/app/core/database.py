@@ -39,11 +39,13 @@ def build_engine(database_url: str) -> Engine:
 
 def get_session(request: Request) -> Iterator[Session]:
     """One session per request. Services commit; anything not committed is rolled back."""
-    with Session(request.app.state.engine) as session:
+    with request.app.state.open_session() as session:
         yield session
 
 
-SessionDep = Annotated[Session, Depends(get_session)]
+# "function" closes the session before the response is sent. By default it would stay open during
+# background work, and a few uploads at once would use up every database connection.
+SessionDep = Annotated[Session, Depends(get_session, scope="function")]
 
 
 def is_database_ready(engine: Engine) -> bool:

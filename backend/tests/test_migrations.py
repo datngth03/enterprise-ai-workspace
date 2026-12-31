@@ -12,6 +12,7 @@ TABLES = {
     "audit_event",
     "document",
     "document_version",
+    "document_chunk",
 }
 
 

@@ -1,6 +1,6 @@
 # Test Plan
 
-Trạng thái: đã có test cho health check, migration, ràng buộc của database, seed, đăng nhập, token, ma trận permission, định dạng lỗi, log, audit, upload và access matrix của tài liệu. Các phần khác thêm dần theo từng ticket.
+Trạng thái: đã có test cho health check, migration, ràng buộc của database, seed, đăng nhập, token, ma trận permission, định dạng lỗi, log, audit, upload, access matrix của tài liệu, trích text, chia chunk và xử lý nền. Các phần khác thêm dần theo từng ticket.
 
 ## 1. Các lớp test
 

@@ -62,13 +62,17 @@ Kế hoạch: lấy Opus làm mốc chất lượng, rồi chạy cùng bộ đ�
 | Bước | Lựa chọn Phase 1 | Lý do |
 |---|---|---|
 | Trích text | `pypdfium2` cho PDF, `python-docx` cho DOCX | Xem D-08 |
-| Chuẩn hóa | Unicode NFC, gộp khoảng trắng, bỏ header và footer lặp | Tiếng Việt có hai cách mã hóa dấu; không chuẩn hóa thì cùng một chữ lại khác nhau |
-| Chunk | Khoảng 1.200 ký tự, overlap 200, ưu tiên cắt ở tiêu đề và đoạn | Quá nhỏ thì mất ngữ cảnh, quá lớn thì loãng nghĩa. Điểm khởi đầu, chỉnh theo Recall@5 |
+| Chuẩn hóa | Unicode NFC, gộp khoảng trắng, header và footer lặp chỉ giữ bản đầu tiên | Tiếng Việt có hai cách mã hóa dấu; không chuẩn hóa thì cùng một chữ lại khác nhau |
+| Chunk | Khoảng 1.200 ký tự, overlap 200, ưu tiên cắt ở tiêu đề rồi cuối câu; một chunk không chứa hai điều khoản | Quá nhỏ thì mất ngữ cảnh, quá lớn thì loãng nghĩa. Điểm khởi đầu, chỉnh theo Recall@5 |
 | Embedding | Tiêu đề tài liệu + tiêu đề mục + nội dung | "Điều 12" đứng một mình không nói gì về nghỉ phép |
 
 PDF không có text layer nhận lỗi `no_text_layer`, vì OCR nằm ở Phase 3.
 
-Tài liệu `restricted` được lưu và đạt `ready` nhưng không tạo chunk. Search còn loại `restricted` ngay trong SQL, phòng khi tài liệu được nâng mức sau khi đã có chunk. Hạ mức từ `restricted` xuống thì phải xử lý lại để tạo chunk.
+Tài liệu `restricted` được lưu và đạt `ready` nhưng không tạo chunk. Search còn loại `restricted` ngay trong SQL, phòng khi tài liệu được nâng mức sau khi đã có chunk. Hạ mức từ `restricted` xuống thì hệ thống tự xử lý lại để tạo chunk.
+
+**Tiêu đề mục** lấy từ style của Word, hoặc từ chữ đầu dòng: Phần, Phụ lục, Chương, Mục, Điều. Mỗi chunk giữ cả đường dẫn, ví dụ `Chương I > Điều 5. Nghỉ phép năm`.
+
+**Giới hạn đã biết:** số tự động của Word ("Điều 1." do Word đánh số) không nằm trong text nên không lấy được; bảng trong PDF mất đường kẻ, chỉ còn chữ theo hàng; PDF trộn trang chữ với trang scan thì phần scan bị bỏ qua mà vẫn báo `ready`; PDF dùng font cũ (VNI, TCVN3) có thể ra ký tự sai.
 
 ### Tìm kiếm
 
