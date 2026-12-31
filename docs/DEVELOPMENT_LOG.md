@@ -2,6 +2,19 @@
 
 Mục mới nhất ở trên.
 
+## 2026-12-31: Tìm kiếm có phân quyền (EAW-108), hết Sprint 1A
+
+**Đã làm**
+- Module `rag` và `POST /api/v1/knowledge/search`. Quy tắc quyền nằm ngay trong câu SQL tìm vector.
+- Không giữ kết nối database trong lúc chờ provider. Audit ghi số kết quả, không ghi câu tìm kiếm.
+
+**Đã kiểm tra**
+- 229 test đạt; Ruff sạch. Cố tình cài 9 lỗi vào bản sao, trong đó có lỗi lọc quyền sau khi tìm, test bắt được cả 9.
+- Demo 1A qua API thật trên database tạm: Lan và Nam gõ cùng một câu, Lan thấy khung lương ở đầu, Nam không thấy, người của công ty khác không có kết quả. Đổi quyền tài liệu thì lần tìm kế tiếp đổi theo.
+- NFR-02 với 10.000 chunk: một người dùng p95 161 ms, đạt mức 500 ms. Năm người tìm cùng lúc p95 568 ms.
+
+**Chưa kiểm tra:** chất lượng tìm theo nghĩa, vì mới chạy với provider giả; PDF tiếng Việt thực tế.
+
 ## 2026-12-31: AI gateway và embedding (EAW-107)
 
 **Đã làm**

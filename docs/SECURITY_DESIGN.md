@@ -38,6 +38,8 @@ def readable_documents(ctx: AuthContext) -> ColumnElement[bool]:
 
 **Vì sao lọc trước chứ không lọc sau khi tìm:** nếu lấy 5 chunk gần nhất rồi mới bỏ chunk bị cấm, user có thể nhận 0 kết quả dù có tài liệu hợp lệ ở vị trí thứ 6, và số kết quả bị thiếu cũng là một tín hiệu rò rỉ.
 
+Test rò rỉ dùng 24 tài liệu có nội dung **giống hệt nhau**, phủ mọi tổ hợp công ty, phòng và classification. Vì điểm tìm kiếm bằng nhau, chỉ quy tắc quyền mới phân biệt được chúng.
+
 ## 3. Multi-tenancy
 
 Nhiều công ty dùng chung một database, phân biệt bằng `organization_id`.

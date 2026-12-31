@@ -92,7 +92,7 @@ sequenceDiagram
   R-->>U: answer + citations
 ```
 
-Không giữ connection hay transaction trong lúc chờ LLM. Nếu giữ, vài chục người hỏi cùng lúc sẽ dùng hết connection pool dù database gần như rảnh.
+Không giữ connection hay transaction trong lúc chờ LLM hay embedding. Nếu giữ, vài chục người hỏi cùng lúc sẽ dùng hết connection pool dù database gần như rảnh.
 
 ## 6. Xử lý tài liệu
 

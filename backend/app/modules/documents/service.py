@@ -19,7 +19,10 @@ from app.modules.documents.models import (
     DocumentStatus,
     DocumentVersion,
 )
+from app.modules.documents.search import FoundChunk, search_chunks
 from app.modules.documents.storage import FileStorage
+
+__all__ = ["FoundChunk", "search_chunks"]  # defined in search.py, offered to other modules here
 
 
 class DocumentNotFoundError(AppError):

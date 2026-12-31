@@ -5,11 +5,17 @@ import uuid
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
+from app.modules.ai_gateway.providers.fake import FakeEmbeddings
 from app.modules.auditing.models import AuditEvent
-from app.modules.documents.models import Document, DocumentStatus, DocumentVersion
+from app.modules.documents.models import (
+    Document,
+    DocumentChunk,
+    DocumentStatus,
+    DocumentVersion,
+)
 from app.modules.identity.models import Role, UserRole
 from app.modules.organization.models import Department
 from tests.helpers import ADMIN, LAN, NAM, PDF, VY, auth, get_user
@@ -44,13 +50,19 @@ EXPECTED = {
         "HaiPhong-HR-2",
     },
 }
+SENTENCE = "Mỗi năm người lao động được nghỉ 12 ngày phép"
 DEPARTMENTS = {"HR": "Nhân sự", "Sales": "Kinh doanh", "Ops": "Vận hành"}
 
 
 @pytest.fixture
 def library(client: TestClient, session: Session) -> dict[str, uuid.UUID]:
-    """Every department and classification of both companies. Returns name to ID."""
+    """Every department and classification of both companies. Returns name to ID.
+
+    All of them contain the same sentence, so that only the access rule can tell them apart in a
+    search. Even the restricted ones have a chunk, as if they became restricted later.
+    """
     ids = {}
+    (vector,) = FakeEmbeddings().embed([SENTENCE], "document").vectors
     places = [("MinhAn", LAN, ["all", "HR", "Sales", "Ops"]), ("HaiPhong", VY, ["all", "HR"])]
     for company, author_email, departments in places:
         author = get_user(session, author_email)
@@ -73,18 +85,28 @@ def library(client: TestClient, session: Session) -> dict[str, uuid.UUID]:
                 session.add(document)
                 session.flush()
                 stored = client.app.state.storage.save(io.BytesIO(PDF))
+                version = DocumentVersion(
+                    organization_id=author.organization_id,
+                    document_id=document.id,
+                    version_no=1,
+                    is_current=True,
+                    file_name=f"{name}.pdf",
+                    mime_type="application/pdf",
+                    size_bytes=stored.size_bytes,
+                    sha256=stored.sha256,
+                    storage_key=stored.key,
+                    status=DocumentStatus.READY,
+                )
+                session.add(version)
+                session.flush()
                 session.add(
-                    DocumentVersion(
+                    DocumentChunk(
                         organization_id=author.organization_id,
-                        document_id=document.id,
-                        version_no=1,
-                        is_current=True,
-                        file_name=f"{name}.pdf",
-                        mime_type="application/pdf",
-                        size_bytes=stored.size_bytes,
-                        sha256=stored.sha256,
-                        storage_key=stored.key,
-                        status=DocumentStatus.FAILED,  # so that it may be processed again
+                        document_version_id=version.id,
+                        ordinal=1,
+                        content=SENTENCE,
+                        embedding=vector,
+                        embedding_model=FakeEmbeddings.model,
                     )
                 )
                 ids[name] = document.id
@@ -131,8 +153,10 @@ def test_list_shows_exactly_the_readable_documents(
 
 @pytest.mark.parametrize("email", EXPECTED)
 def test_every_other_way_in_follows_the_same_rule(
-    client: TestClient, library: dict[str, uuid.UUID], email: str
+    client: TestClient, library: dict[str, uuid.UUID], session: Session, email: str
 ) -> None:
+    session.execute(update(DocumentVersion).values(status="failed"))  # reprocess needs that
+    session.commit()
     headers = auth(client, email)
     missing = client.get(f"{URL}/{uuid.uuid4()}", headers=headers).json()["error"]
 
@@ -146,6 +170,91 @@ def test_every_other_way_in_follows_the_same_rule(
                 error = response.json()["error"]
                 # Exactly what a document that does not exist looks like.
                 assert (error["code"], error["message"]) == (missing["code"], missing["message"])
+
+
+def search(client: TestClient, email: str, limit: int = 20) -> list[str]:
+    """Titles of the documents found by searching for the sentence that all of them contain."""
+    response = client.post(
+        "/api/v1/knowledge/search",
+        headers=auth(client, email),
+        json={"query": SENTENCE, "limit": limit},
+    )
+    assert response.status_code == 200, response.text
+    return [item["title"] for item in response.json()["items"]]
+
+
+@pytest.mark.parametrize("email", EXPECTED)
+def test_search_finds_exactly_the_readable_documents(
+    client: TestClient, library: dict[str, uuid.UUID], email: str
+) -> None:
+    assert sorted(search(client, email)) == sorted(EXPECTED[email])
+
+
+@pytest.mark.parametrize("email", EXPECTED)
+def test_hidden_documents_do_not_push_results_out(
+    client: TestClient, library: dict[str, uuid.UUID], session: Session, email: str
+) -> None:
+    # Every hidden document now matches better than every readable one.
+    (other,) = FakeEmbeddings().embed([SENTENCE + " và một vài từ khác"], "document").vectors
+    readable = [library[name] for name in EXPECTED[email]]
+    session.execute(
+        update(DocumentChunk)
+        .where(
+            DocumentChunk.document_version_id.in_(
+                select(DocumentVersion.id).where(DocumentVersion.document_id.in_(readable))
+            )
+        )
+        .values(embedding=other)
+    )
+    session.commit()
+
+    assert len(search(client, email, limit=4)) == 4
+
+
+def test_restricted_documents_are_listed_but_never_searched(
+    client: TestClient, library: dict[str, uuid.UUID], session: Session
+) -> None:
+    get_user(session, LAN).clearance = 3
+    session.commit()
+
+    page = client.get(f"{URL}?limit=100", headers=auth(client, LAN)).json()
+
+    listed = {item["title"] for item in page["items"]}
+    assert listed == EXPECTED[LAN] | {"MinhAn-all-3", "MinhAn-HR-3"}
+    assert set(search(client, LAN)) == EXPECTED[LAN]
+
+
+def test_every_change_of_rights_reaches_the_next_search(
+    client: TestClient, library: dict[str, uuid.UUID], session: Session
+) -> None:
+    """AC-10. Nothing is processed again: the chunks stay as they are."""
+    chunks = set(session.scalars(select(DocumentChunk.id)))
+    lan = auth(client, LAN)
+    assert "MinhAn-all-1" in search(client, NAM)
+
+    def change(name: str, **fields: object) -> None:
+        response = client.patch(f"{URL}/{library[name]}", headers=lan, json=fields)
+        assert response.status_code == 200, response.text
+
+    change("MinhAn-all-1", classification=2)
+    assert set(search(client, NAM)) == EXPECTED[NAM] - {"MinhAn-all-1"}
+    change("MinhAn-all-1", classification=1)
+    assert set(search(client, NAM)) == EXPECTED[NAM]
+
+    change("MinhAn-HR-0", department_id=None)
+    assert set(search(client, NAM)) == EXPECTED[NAM] | {"MinhAn-HR-0"}
+    change("MinhAn-HR-0", department_id=str(get_user(session, LAN).department_id))
+    assert set(search(client, NAM)) == EXPECTED[NAM]
+
+    assert client.delete(f"{URL}/{library['MinhAn-all-0']}", headers=lan).status_code == 204
+    assert set(search(client, NAM)) == EXPECTED[NAM] - {"MinhAn-all-0"}
+
+    nam = get_user(session, NAM)
+    nam.department_id = get_user(session, LAN).department_id
+    session.commit()
+    assert set(search(client, NAM)) == {"MinhAn-all-1", "MinhAn-HR-0", "MinhAn-HR-1"}
+
+    assert set(session.scalars(select(DocumentChunk.id))) == chunks
 
 
 def test_filters_never_reveal_hidden_documents(
@@ -165,8 +274,8 @@ def test_filters_never_reveal_hidden_documents(
         "MinhAn-HR-2",
     }
     assert titles(department_id=sales) == set()
-    assert titles(status="failed") == EXPECTED[LAN]
-    assert titles(status="ready") == set()
+    assert titles(status="ready") == EXPECTED[LAN]
+    assert titles(status="failed") == set()
 
 
 def test_audit_tells_hidden_from_missing(

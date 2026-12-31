@@ -35,7 +35,7 @@ Bản thiết kế. Khi có code, OpenAPI tại `/docs` là nguồn chính xác;
 | `DELETE /documents/{id}` | `document.manage` | Soft delete, biến mất khỏi tìm kiếm ngay |
 | `GET /documents/{id}/file` | `document.read` | `Content-Disposition: attachment` |
 | `POST /documents/{id}/reprocess` | `document.manage` | Trả 202. Chỉ khi `failed`, kẹt quá 10 phút, hoặc vector thuộc embedding model cũ; ngoài ra 409 |
-| `POST /knowledge/search` | `knowledge.ask` | `{query, limit}` → chunk và điểm |
+| `POST /knowledge/search` | `knowledge.ask` | `{query, limit}` → `{items: [...]}`, gần nghĩa nhất trước. `query` tối đa 1.000 ký tự, `limit` từ 1 đến 20, mặc định 6. Mỗi kết quả có tài liệu, tiêu đề mục, trang, nội dung và `score` (1 là trùng hướng, 0 là không liên quan) |
 | `POST /knowledge/ask` | `knowledge.ask` | Xem dưới |
 | `GET /usage/summary` | `usage.read` | Token, chi phí theo ngày và model |
 | `GET /audit-events` | `audit.read` | Mới nhất trước. Lọc `action`, `actor_user_id`, `since`, `until` (thời gian có múi giờ) |

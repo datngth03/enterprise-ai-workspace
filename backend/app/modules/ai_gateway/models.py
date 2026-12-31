@@ -10,6 +10,7 @@ from app.core.database import Base, CreatedAt, UuidPk
 
 class Purpose(StrEnum):
     INDEX_DOCUMENT = "index_document"
+    SEARCH = "search"
 
 
 class AiRequest(Base):

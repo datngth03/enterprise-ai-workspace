@@ -1,10 +1,10 @@
-import unicodedata
 import uuid
 from datetime import datetime
 from typing import Annotated, Self
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, StringConstraints, model_validator
+from pydantic import BaseModel, ConfigDict, StringConstraints, model_validator
 
+from app.core.schemas import Nfc
 from app.core.security import AccessLevel
 from app.modules.documents.models import DocumentStatus
 
@@ -13,8 +13,7 @@ Title = Annotated[
     StringConstraints(
         strip_whitespace=True, min_length=1, max_length=300, pattern=r"^[^\x00-\x1f]*$"
     ),
-    # macOS writes "ộ" as several characters. NFC makes equal text compare as equal.
-    AfterValidator(lambda text: unicodedata.normalize("NFC", text)),
+    Nfc,
 ]
 
 

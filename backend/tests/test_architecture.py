@@ -12,6 +12,7 @@ MAY_USE = {
     "ai_gateway": set(),
     "identity": {"organization", "auditing"},
     "documents": {"organization", "auditing", "ai_gateway"},
+    "rag": {"documents", "ai_gateway", "auditing"},
 }
 PUBLIC = {"service", "contracts"}  # what one module may import from another
 AI_LIBRARIES = {"httpx", "anthropic", "voyageai"}

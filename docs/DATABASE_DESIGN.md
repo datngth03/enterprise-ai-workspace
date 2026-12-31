@@ -50,7 +50,7 @@ erDiagram
 
 **Quyền nằm ở `document`, không chép xuống chunk.** Search join chunk với document. Chậm hơn một chút, đổi lại việc đổi classification có hiệu lực ngay (AC-10) và không bao giờ lệch.
 
-**Chưa tạo HNSW index.** HNSW là index tìm vector gần đúng: rất nhanh, nhưng có thể bỏ sót, nhất là khi lọc theo quyền. Với vài nghìn chunk mỗi công ty, PostgreSQL lọc theo `organization_id` rồi tính khoảng cách chính xác là đủ và recall đạt tuyệt đối so với tìm chính xác. Thêm HNSW khi NFR-02 không đạt, rồi so Recall@5 trước và sau.
+**Chưa tạo HNSW index.** HNSW là index tìm vector gần đúng: rất nhanh, nhưng có thể bỏ sót, nhất là khi lọc theo quyền. Với vài nghìn chunk mỗi công ty, PostgreSQL lọc theo `organization_id` rồi tính khoảng cách chính xác là đủ và recall đạt tuyệt đối so với tìm chính xác. Thêm HNSW khi NFR-02 không đạt, rồi so Recall@5 trước và sau. Đo ngày 2026-12-31 trên máy phát triển, 10.000 chunk trong một công ty: một người dùng p95 161 ms, năm người tìm cùng lúc p95 568 ms.
 
 **Full-text tiếng Việt.** PostgreSQL không có cấu hình tiếng Việt. Code Python tạo `search_text` (chữ thường, bỏ dấu, `đ` thành `d`), và `content_tsv` là generated column `to_tsvector('simple', search_text)`. Nhờ đó gõ "nghi phep" vẫn tìm ra "nghỉ phép". Đánh đổi: từ khác dấu bị coi là giống nhau; phần vector bù lại.
 

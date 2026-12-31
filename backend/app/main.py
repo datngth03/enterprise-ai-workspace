@@ -18,6 +18,7 @@ from app.modules.documents.storage import LocalFileStorage
 from app.modules.identity.router import router as identity_router
 from app.modules.identity.service import load_auth_context
 from app.modules.organization.router import router as organization_router
+from app.modules.rag.router import router as rag_router
 
 
 def create_app(
@@ -47,7 +48,13 @@ def create_app(
     app.add_middleware(BodyLimitMiddleware)
     app.add_middleware(RequestMiddleware)  # added last, so it is the outermost
     register_error_handlers(app)
-    for router in (identity_router, organization_router, auditing_router, documents_router):
+    for router in (
+        identity_router,
+        organization_router,
+        auditing_router,
+        documents_router,
+        rag_router,
+    ):
         app.include_router(
             router, prefix="/api/v1", responses={"default": {"model": ErrorResponse}}
         )
