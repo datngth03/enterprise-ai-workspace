@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
@@ -11,14 +13,18 @@ from tests.helpers import JWT_SECRET
 UNREACHABLE_DATABASE = "postgresql+psycopg://eaw:not-a-real-password@127.0.0.1:1/eaw"
 
 
-def make_settings(**overrides: str) -> Settings:
-    values = {"database_url": UNREACHABLE_DATABASE, "jwt_secret": JWT_SECRET}
+def make_settings(**overrides: object) -> Settings:
+    values = {
+        "database_url": UNREACHABLE_DATABASE,
+        "jwt_secret": JWT_SECRET,
+        "storage_dir": "unused",
+    }
     return Settings(_env_file=None, **(values | overrides))
 
 
 @pytest.fixture
-def client() -> TestClient:
-    return TestClient(create_app(make_settings()))
+def client(tmp_path: Path) -> TestClient:
+    return TestClient(create_app(make_settings(storage_dir=tmp_path / "storage")))
 
 
 def test_live_does_not_need_the_database(client: TestClient) -> None:
@@ -41,14 +47,16 @@ def test_ready_returns_200_when_the_database_answers(client: TestClient) -> None
     assert client.get("/health/ready").status_code == 200
 
 
-def test_settings_require_the_secrets(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_settings_have_no_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("DATABASE_URL", raising=False)
     monkeypatch.delenv("JWT_SECRET", raising=False)
+    monkeypatch.delenv("STORAGE_DIR", raising=False)
 
     with pytest.raises(ValidationError) as error:
         Settings(_env_file=None)
 
-    assert {item["loc"][0] for item in error.value.errors()} == {"database_url", "jwt_secret"}
+    missing = {item["loc"][0] for item in error.value.errors()}
+    assert missing == {"database_url", "jwt_secret", "storage_dir"}
 
 
 def test_settings_do_not_print_the_password() -> None:

@@ -1,3 +1,6 @@
+import io
+import zipfile
+
 from fastapi.testclient import TestClient
 from httpx import Response
 from sqlalchemy import select
@@ -9,6 +12,19 @@ JWT_SECRET = "test-secret-that-is-at-least-32-characters"
 PASSWORD = "only-used-in-tests"
 LAN, NAM = "lan@minh-an.example", "nam@minh-an.example"
 ADMIN, VY = "admin@minh-an.example", "vy@hai-phong.example"
+
+PDF = b"%PDF-1.7\nnot a complete PDF, but enough for the type check\n"
+
+
+def make_zip(files: dict[str, bytes]) -> bytes:
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        for name, content in files.items():
+            archive.writestr(name, content)
+    return buffer.getvalue()
+
+
+DOCX = make_zip({"[Content_Types].xml": b"<Types/>", "word/document.xml": b"<w:document/>"})
 
 
 def login(client: TestClient, email: str, password: str = PASSWORD) -> Response:

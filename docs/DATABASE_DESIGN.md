@@ -37,7 +37,7 @@ erDiagram
 | `app_user` | `email`, `password_hash`, `full_name`, `department_id`, `clearance`, `is_active` | `UNIQUE(lower(email))`; `clearance` 0 đến 3 |
 | `user_role` | `user_id`, `role` | `PK(user_id, role)`; `CHECK` role hợp lệ |
 | `document` | `title`, `department_id` (NULL là toàn công ty), `classification`, `created_by`, `deleted_at` | index `(organization_id, department_id)`; `classification` 0 đến 3 |
-| `document_version` | `document_id`, `version_no`, `file_name`, `mime_type`, `size_bytes`, `sha256`, `storage_key`, `status`, `error_code`, `page_count`, `is_current`, `processing_started_at` | `UNIQUE(document_id, version_no)`; `UNIQUE(document_id) WHERE is_current` |
+| `document_version` | `document_id`, `version_no`, `file_name`, `mime_type`, `size_bytes`, `sha256`, `storage_key`, `status`, `error_code`, `page_count`, `is_current`, `processing_started_at` | `UNIQUE(document_id, version_no)`; `UNIQUE(document_id) WHERE is_current`; `UNIQUE(storage_key)` |
 | `document_chunk` | `document_version_id`, `ordinal`, `page_from`, `page_to`, `heading`, `content`, `search_text`, `content_tsv`, `embedding vector(1024)`, `embedding_model` | `UNIQUE(document_version_id, ordinal)`; index `organization_id`; GIN `content_tsv`; xóa theo version |
 | `knowledge_query` | `user_id`, `question`, `answer`, `outcome`, `ai_request_id` | index `(organization_id, user_id, created_at)` |
 | `knowledge_citation` | `query_id`, `ordinal`, `document_version_id`, `chunk_id`, `page_from`, `quote` | `chunk_id` thành NULL khi index lại; version và trang vẫn còn |

@@ -17,7 +17,7 @@ Bản thiết kế. Khi có code, OpenAPI tại `/docs` là nguồn chính xác;
 | 403 | Thiếu permission cho **hành động**, ví dụ `employee` upload |
 | 404 | Không có, hoặc có nhưng user không được biết là có |
 | 409 | Sai trạng thái, ví dụ xử lý lại tài liệu đang `ready` |
-| 413, 415, 422 | File quá lớn, sai loại, dữ liệu không hợp lệ |
+| 413, 415, 422 | File quá 20 MB (request không phải upload: quá 1 MB), sai loại, dữ liệu không hợp lệ |
 | 429 | Vượt giới hạn đăng nhập hoặc số câu hỏi |
 | 502, 503 | Provider AI trả kết quả hỏng, hoặc quá tải hay timeout |
 
@@ -41,7 +41,7 @@ Bản thiết kế. Khi có code, OpenAPI tại `/docs` là nguồn chính xác;
 | `GET /audit-events` | `audit.read` | Mới nhất trước. Lọc `action`, `actor_user_id`, `since`, `until` (thời gian có múi giờ) |
 | `GET /health/live`, `GET /health/ready` | công khai, ngoài `/api/v1` | `ready` có kiểm tra database |
 
-Người upload chỉ được đặt classification không quá clearance của mình, và department là của mình hoặc toàn công ty. `PATCH` chịu cùng luật.
+Người upload chỉ được đặt classification không quá clearance của mình, và department là của mình hoặc toàn công ty. `PATCH` chịu cùng luật. Trong `PATCH`, trường không gửi thì giữ nguyên, còn `department_id: null` nghĩa là chia sẻ cho toàn công ty.
 
 `POST /knowledge/ask`:
 

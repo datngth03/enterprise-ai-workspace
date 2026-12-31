@@ -38,7 +38,7 @@ Trạng thái chung: **đang áp dụng** từ 2026-12-31.
 
 ## Phiên bản đã tra trên PyPI ngày 2026-12-29
 
-FastAPI 0.170.1, Pydantic 2.14.4, SQLAlchemy 2.1.10, Alembic 1.20.1, psycopg 3.3.11, pgvector 0.5.1, anthropic 2.25.0, voyageai 0.6.1, mcp 2.4.1, celery 5.7.0, pypdfium2 5.16.1, python-docx 1.2.0, PyJWT 2.15.1, argon2-cffi 25.1.0, testcontainers 4.16.0, ruff 0.17.8. Theo metadata, tất cả hỗ trợ Python 3.12. Chưa cài thử cùng nhau; Phiên bản đang dùng được ghim trong `backend/pyproject.toml`, thêm dần theo từng ticket.
+FastAPI 0.170.1, Pydantic 2.14.4, SQLAlchemy 2.1.10, Alembic 1.20.1, psycopg 3.3.11, pgvector 0.5.1, anthropic 2.25.0, voyageai 0.6.1, mcp 2.4.1, celery 5.7.0, pypdfium2 5.16.1, python-docx 1.2.0, PyJWT 2.15.1, argon2-cffi 25.1.0, testcontainers 4.16.0, ruff 0.17.8, python-multipart 0.0.37 (FastAPI bắt buộc phải có để nhận file). Theo metadata, tất cả hỗ trợ Python 3.12. Chưa cài thử cùng nhau; Phiên bản đang dùng được ghim trong `backend/pyproject.toml`, thêm dần theo từng ticket.
 
 ## Nguồn
 

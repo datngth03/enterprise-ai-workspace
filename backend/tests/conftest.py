@@ -79,9 +79,16 @@ def demo_companies(session: Session) -> None:
 
 
 @pytest.fixture
-def client(connection: Connection, postgres_url: str) -> TestClient:
+def client(connection: Connection, postgres_url: str, tmp_path: Path) -> TestClient:
     """The real app on the test's transaction."""
-    app = create_app(Settings(_env_file=None, database_url=postgres_url, jwt_secret=JWT_SECRET))
+    app = create_app(
+        Settings(
+            _env_file=None,
+            database_url=postgres_url,
+            jwt_secret=JWT_SECRET,
+            storage_dir=tmp_path / "storage",
+        )
+    )
 
     def session_per_request() -> Iterator[Session]:
         # Like production: whatever a request forgets to commit is lost.

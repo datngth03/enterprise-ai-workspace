@@ -32,6 +32,13 @@ class PermissionDeniedError(AppError):
     message = "Your role does not allow this action"
 
 
+class RequestTooLargeError(HTTPException):
+    """An HTTPException because FastAPI turns any other error during body reading into a 400."""
+
+    def __init__(self) -> None:
+        super().__init__(413, "The request body is too large")
+
+
 class ErrorDetail(BaseModel):
     code: str
     message: str
@@ -58,6 +65,10 @@ async def _handle_app_error(_: Request, error: AppError) -> JSONResponse:
     return error_response(error.status_code, error.code, error.message, error.headers)
 
 
+async def _handle_request_too_large(_: Request, error: RequestTooLargeError) -> JSONResponse:
+    return error_response(413, "request_too_large", error.detail)
+
+
 async def _handle_http_exception(_: Request, error: HTTPException) -> JSONResponse:
     """Errors raised by the framework itself, such as an unknown URL."""
     code = HTTPStatus(error.status_code).name.lower()
@@ -74,5 +85,6 @@ async def _handle_validation_error(_: Request, error: RequestValidationError) ->
 
 def register_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(AppError, _handle_app_error)
+    app.add_exception_handler(RequestTooLargeError, _handle_request_too_large)
     app.add_exception_handler(HTTPException, _handle_http_exception)
     app.add_exception_handler(RequestValidationError, _handle_validation_error)

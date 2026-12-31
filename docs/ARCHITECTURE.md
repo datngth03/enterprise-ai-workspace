@@ -58,7 +58,7 @@ enterprise-ai-workspace/
       modules/
         identity/      router.py schemas.py service.py models.py permissions.py
         organization/  router.py service.py models.py
-        documents/     router.py schemas.py service.py models.py access.py storage.py extraction.py chunking.py search.py
+        documents/     router.py schemas.py service.py models.py access.py storage.py file_check.py extraction.py chunking.py search.py
         ai_gateway/    contracts.py service.py models.py providers/{fake,anthropic,voyage}.py
         rag/           router.py schemas.py service.py models.py citations.py prompts/
         auditing/      router.py schemas.py service.py models.py
@@ -98,7 +98,7 @@ Không giữ connection hay transaction trong lúc chờ LLM. Nếu giữ, vài 
 
 Trạng thái của `document_version`: `uploaded → processing → ready` hoặc `failed`.
 
-1. Kiểm tra kích thước, magic bytes, giới hạn số trang và dung lượng giải nén.
+1. Kiểm tra kích thước, magic bytes và dung lượng giải nén. Số trang được kiểm tra ở bước 3, vì phải mở file mới biết.
 2. Lưu file gốc với key ngẫu nhiên, ghi database, trả `202 Accepted`.
 3. Chạy nền: trích text theo trang, chuẩn hóa Unicode NFC, chia chunk, gọi embedding theo lô, ghi chunk và đổi trạng thái trong một transaction.
 

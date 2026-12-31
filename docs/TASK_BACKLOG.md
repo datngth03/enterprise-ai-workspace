@@ -13,7 +13,7 @@ Trạng thái: `pending`, `in-progress`, `blocked`, `completed`. Cập nhật 20
 
 ## Phase 1: Knowledge Assistant (36,5 giờ)
 
-Tiến độ: EAW-101 đến EAW-104 `completed`. Các ticket còn lại `pending`.
+Tiến độ: EAW-101 đến EAW-105 `completed`. Các ticket còn lại `pending`.
 
 ### Sprint 1A: "Đúng người, đúng tài liệu" (21 giờ, không cần API key)
 

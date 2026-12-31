@@ -2,6 +2,21 @@
 
 Mục mới nhất ở trên.
 
+## 2026-12-31: Tài liệu và quyền xem (EAW-105)
+
+**Đã làm**
+- Bảng `document`, `document_version` và migration `0003`.
+- Upload PDF và DOCX, danh sách, chi tiết, tải, sửa, xóa. Quy tắc xem tài liệu nằm ở một chỗ duy nhất: `documents/access.py`.
+- File lưu ở `STORAGE_DIR` với tên ngẫu nhiên; loại file xác định từ nội dung, không tin tên file.
+- Giới hạn dung lượng cho mọi request.
+
+**Đã kiểm tra**
+- 130 test đạt; Ruff sạch. Access matrix thử 24 tài liệu với 4 user qua mọi endpoint, so với bảng viết tay. Một test báo lỗi nếu có endpoint mới nhận ID mà chưa nằm trong ma trận.
+- Cố tình cài 9 lỗi vào một bản sao: test bắt được cả 9.
+- Chạy API thật: file 19 MB tải về giống từng byte; 25 MB và 90 MB nhận 413 đúng định dạng lỗi; không sót file nào trong thư mục lưu trữ và thư mục tạm.
+
+**Chưa làm:** tài liệu dừng ở trạng thái `uploaded`. Trích text và xử lý lại thuộc EAW-106.
+
 ## 2026-12-31: Lỗi, log và audit (EAW-104)
 
 **Đã làm**

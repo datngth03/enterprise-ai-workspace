@@ -17,3 +17,4 @@ class Settings(BaseSettings):
 
     database_url: SecretStr
     jwt_secret: SecretStr = Field(min_length=32)
+    storage_dir: Path  # uploaded files; keep it outside the repository

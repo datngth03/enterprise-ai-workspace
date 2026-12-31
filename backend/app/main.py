@@ -7,9 +7,11 @@ from app.core.config import Settings
 from app.core.database import build_engine, is_database_ready
 from app.core.exceptions import ErrorResponse, register_error_handlers
 from app.core.logging import configure_logging
-from app.core.middleware import RequestMiddleware
+from app.core.middleware import BodyLimitMiddleware, RequestMiddleware
 from app.modules.auditing.router import router as auditing_router
 from app.modules.auditing.service import record_permission_denied
+from app.modules.documents.router import router as documents_router
+from app.modules.documents.storage import LocalFileStorage
 from app.modules.identity.router import router as identity_router
 from app.modules.identity.service import load_auth_context
 from app.modules.organization.router import router as organization_router
@@ -28,11 +30,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(title="Enterprise AI Workspace", lifespan=lifespan)
     app.state.engine = engine
     app.state.settings = settings
+    app.state.storage = LocalFileStorage(settings.storage_dir)
     app.state.load_auth_context = load_auth_context
     app.state.record_permission_denied = record_permission_denied
-    app.add_middleware(RequestMiddleware)
+    app.add_middleware(BodyLimitMiddleware)
+    app.add_middleware(RequestMiddleware)  # added last, so it is the outermost
     register_error_handlers(app)
-    for router in (identity_router, organization_router, auditing_router):
+    for router in (identity_router, organization_router, auditing_router, documents_router):
         app.include_router(
             router, prefix="/api/v1", responses={"default": {"model": ErrorResponse}}
         )

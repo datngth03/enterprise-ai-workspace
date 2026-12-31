@@ -4,6 +4,7 @@ from alembic import context
 
 # Importing a models module registers its tables on Base.metadata.
 import app.modules.auditing.models
+import app.modules.documents.models
 import app.modules.identity.models
 import app.modules.organization.models  # noqa: F401
 from app.core.config import Settings

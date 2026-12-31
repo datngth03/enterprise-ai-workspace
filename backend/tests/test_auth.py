@@ -1,3 +1,4 @@
+import re
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
@@ -215,10 +216,10 @@ def test_every_endpoint_except_login_needs_a_token(client: TestClient) -> None:
         if path.startswith("/health/") or path == "/api/v1/auth/login":
             continue
         for method in methods:
-            url = path.replace("{id}", str(uuid.uuid4()))
+            url = re.sub(r"{\w+}", str(uuid.uuid4()), path)
             assert client.request(method, url).status_code == 401, f"{method} {path}"
             checked += 1
-    assert checked >= 2
+    assert checked >= 9
 
 
 # --- Permissions, copied by hand from REQUIREMENTS.md

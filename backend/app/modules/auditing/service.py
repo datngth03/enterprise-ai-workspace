@@ -1,5 +1,6 @@
 import uuid
 from datetime import datetime, timedelta
+from typing import Any
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -35,19 +36,36 @@ def record_login(
     )
 
 
-def record_permission_denied(
-    session: Session, context: AuthContext, permission: Permission
+def record(
+    session: Session,
+    context: AuthContext,
+    *,
+    action: str,
+    outcome: Outcome,
+    resource_type: str | None = None,
+    resource_id: uuid.UUID | None = None,
+    detail: dict[str, Any] | None = None,
 ) -> None:
-    """Commits, because the refused request does nothing else."""
+    """Add an event about a logged-in user to the caller's transaction. The caller commits."""
     session.add(
         AuditEvent(
             organization_id=context.organization_id,
             actor_user_id=context.user_id,
-            action=permission,
-            outcome=Outcome.DENIED,
+            action=action,
+            resource_type=resource_type,
+            resource_id=resource_id,
+            outcome=outcome,
             request_id=request_id_var.get(),
+            detail=detail or {},
         )
     )
+
+
+def record_permission_denied(
+    session: Session, context: AuthContext, permission: Permission
+) -> None:
+    """Commits, because the refused request does nothing else."""
+    record(session, context, action=permission, outcome=Outcome.DENIED)
     session.commit()
 
 

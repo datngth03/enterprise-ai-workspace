@@ -2,13 +2,17 @@ import logging
 import time
 import uuid
 
-from starlette.datastructures import MutableHeaders
+from starlette.datastructures import Headers, MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from app.core.exceptions import internal_error_response
+from app.core.exceptions import RequestTooLargeError, internal_error_response
 from app.core.logging import request_id_var
 
 logger = logging.getLogger(__name__)
+
+MAX_BODY_BYTES = 1024 * 1024
+MAX_UPLOAD_BODY_BYTES = 21 * 1024 * 1024  # a 20 MB file and the other form fields
+MAX_DISCARDED_BYTES = 100 * 1024 * 1024
 
 
 class RequestMiddleware:
@@ -51,3 +55,38 @@ class RequestMiddleware:
             }
             logger.info("Request finished", extra={"fields": fields})
             request_id_var.reset(token)
+
+
+class BodyLimitMiddleware:
+    """Stop reading a request body that is too large, before it fills the memory or the disk.
+
+    FastAPI reads the whole form before it checks the token, so this protects against anyone.
+    """
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        content_type = Headers(scope=scope).get("content-type", "")
+        is_upload = content_type.startswith("multipart/form-data")
+        limit = MAX_UPLOAD_BODY_BYTES if is_upload else MAX_BODY_BYTES
+        size = 0
+
+        async def limited_receive() -> Message:
+            nonlocal size
+            message = await receive()
+            size += len(message.get("body", b""))
+            if size > limit:
+                # Closing while the client is still sending would lose our answer, so read on
+                # for a while and throw the data away.
+                while message.get("more_body") and size <= MAX_DISCARDED_BYTES:
+                    message = await receive()
+                    size += len(message.get("body", b""))
+                raise RequestTooLargeError
+            return message
+
+        await self.app(scope, limited_receive, send)

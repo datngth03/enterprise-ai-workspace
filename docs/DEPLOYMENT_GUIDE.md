@@ -50,7 +50,7 @@ Chỉ PostgreSQL chạy trong Docker. API và UI chạy trực tiếp để sử
 | `POSTGRES_PASSWORD` | có | Docker Compose dùng để tạo database lần đầu |
 | `SEED_PASSWORD` | khi chạy seed | Mật khẩu chung của các user mẫu, ví dụ `lan@minh-an.example` |
 | `JWT_SECRET` | có | Ngẫu nhiên, ít nhất 32 ký tự; thiếu hoặc ngắn hơn thì ứng dụng không khởi động. Đổi giá trị này thì mọi token đã phát hết hiệu lực |
-| `STORAGE_DIR` | từ EAW-105 | Nằm ngoài thư mục code |
+| `STORAGE_DIR` | có | Thư mục chứa file đã upload, nằm ngoài repo. API tự tạo thư mục cuối, thư mục cha phải có sẵn. Backup cần cả database và thư mục này |
 | `LLM_PROVIDER` | từ EAW-109, không bắt buộc | `fake` (mặc định) hoặc `anthropic` |
 | `EMBEDDING_PROVIDER` | từ EAW-107, không bắt buộc | `fake` (mặc định) hoặc `voyage` |
 | `ANTHROPIC_API_KEY`, `VOYAGE_API_KEY` | khi dùng provider thật | Điền vào `.env`; file này không vào Git |
