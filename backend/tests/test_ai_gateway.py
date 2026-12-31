@@ -6,6 +6,7 @@ from decimal import Decimal
 
 import httpx
 import pytest
+from fastapi.testclient import TestClient
 from pydantic import BaseModel, ValidationError
 from sqlalchemy import Connection, select
 from sqlalchemy.orm import Session
@@ -337,6 +338,13 @@ def test_call_without_an_answer_is_recorded(connection: Connection, session: Ses
 
 
 # --- Choosing a provider
+
+
+def test_the_other_tests_use_only_free_providers(client: TestClient) -> None:
+    gateway = client.app.state.ai_gateway
+
+    assert isinstance(gateway._embeddings, FakeEmbeddings)
+    assert isinstance(gateway._llm, FakeLLM)
 
 
 def settings(**values: str | None) -> Settings:

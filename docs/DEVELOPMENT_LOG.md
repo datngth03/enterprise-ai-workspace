@@ -10,7 +10,7 @@ Mục mới nhất ở trên.
 - Một lần thử lại dùng chung cho cả hai provider, thay cho retry của SDK (D-19).
 
 **Đã kiểm tra**
-- 268 test đạt, không cần mạng; Ruff sạch. Cố tình cài 18 lỗi vào bản sao, test bắt được cả 18.
+- 269 test đạt khi đường ra Internet bị chặn, và biến môi trường không thể bật provider trả phí trong test; Ruff sạch. Cố tình cài 18 lỗi vào bản sao, test bắt được cả 18.
 - Gọi server Anthropic thật với key sai: báo `ai_request_rejected`, có `ai_request`, key và câu hỏi không lọt vào log. Thiếu key thì ứng dụng không khởi động.
 
 **Phát hiện:** SDK `anthropic` mất khoảng 12 giây để nạp trên máy phát triển, nên chỉ nạp khi được chọn. SDK cũng đọc địa chỉ server từ biến `ANTHROPIC_BASE_URL`; địa chỉ đã được ghim trong code để key không đi nhầm chỗ.

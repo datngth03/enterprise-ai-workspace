@@ -86,7 +86,9 @@ def client(connection: Connection, postgres_url: str, tmp_path: Path) -> TestCli
             database_url=postgres_url,
             jwt_secret=JWT_SECRET,
             storage_dir=tmp_path / "storage",
+            # Set here, so that no environment variable can make the tests cost money.
             embedding_provider="fake",
+            llm_provider="fake",
         ),
         # A new session every time, like production: whatever is not committed is lost.
         open_session=lambda: open_session(connection),
