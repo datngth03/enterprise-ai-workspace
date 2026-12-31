@@ -9,7 +9,7 @@ Nguyên tắc: quyền được thực thi trong code backend và SQL, **trướ
 - Access token HS256, hạn 60 phút ở Phase 1 và 15 phút khi có refresh token, chỉ chứa `sub`, `iat`, `exp`, `jti`. Khi giải mã, thuật toán được cố định trong code.
 - Role, department, clearance **không** nằm trong token. Mỗi request đọc lại từ database. Tốn một query theo khóa chính, đổi lại việc khóa user hay hạ quyền có hiệu lực ngay.
 - Mật khẩu băm bằng Argon2id. Email không tồn tại vẫn chạy một lần băm giả để thời gian phản hồi không để lộ email nào có thật.
-- Sai 5 lần trong 15 phút thì 429, đếm từ `audit_event`.
+- Sai 5 lần trong 15 phút thì 429, đếm từ `audit_event`. Hai giới hạn đã biết: người khác có thể cố tình nhập sai để khóa tạm tài khoản của một user, và nhiều request gửi cùng lúc có thể vượt 5 lần một chút vì đếm trước khi ghi. Phase 4 thay bằng rate limit trên Redis, tính thêm theo IP.
 - Phase 1 chưa có refresh token, hết hạn thì đăng nhập lại. Phase 2 thêm refresh token ngẫu nhiên, lưu dạng hash, dùng một lần. Token cũ bị dùng lại thì hủy cả chuỗi.
 
 ## 2. Authorization

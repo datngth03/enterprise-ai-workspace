@@ -42,7 +42,7 @@ erDiagram
 | `knowledge_query` | `user_id`, `question`, `answer`, `outcome`, `ai_request_id` | index `(organization_id, user_id, created_at)` |
 | `knowledge_citation` | `query_id`, `ordinal`, `document_version_id`, `chunk_id`, `page_from`, `quote` | `chunk_id` thành NULL khi index lại; version và trang vẫn còn |
 | `ai_request` | `user_id`, `purpose`, `provider`, `model`, `prompt_name`, `prompt_version`, `input_tokens`, `output_tokens`, `cache_read_tokens`, `cost_usd NUMERIC(12,6)`, `latency_ms`, `status`, `error_code` | index `(organization_id, created_at)`, `(user_id, created_at)` |
-| `audit_event` | `actor_user_id`, `action`, `resource_type`, `resource_id`, `outcome`, `request_id`, `detail jsonb` | index `(organization_id, created_at)`; chỉ thêm, không sửa |
+| `audit_event` | `actor_user_id`, `action`, `resource_type`, `resource_id`, `outcome`, `request_id`, `detail jsonb` | index `(organization_id, created_at)`, `(action, created_at)`; chỉ thêm, không sửa |
 
 `classification` và `clearance` là số nguyên để so sánh `<=` trực tiếp trong SQL. Code dùng `IntEnum`: 0 public, 1 internal, 2 confidential, 3 restricted.
 

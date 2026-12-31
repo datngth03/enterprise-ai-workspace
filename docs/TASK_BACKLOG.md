@@ -13,7 +13,7 @@ Trạng thái: `pending`, `in-progress`, `blocked`, `completed`. Cập nhật 20
 
 ## Phase 1: Knowledge Assistant (36,5 giờ)
 
-Tiến độ: EAW-101, EAW-102 `completed`. Các ticket còn lại `pending`.
+Tiến độ: EAW-101 đến EAW-103 `completed`. Các ticket còn lại `pending`.
 
 ### Sprint 1A: "Đúng người, đúng tài liệu" (21 giờ, không cần API key)
 
@@ -21,8 +21,8 @@ Tiến độ: EAW-101, EAW-102 `completed`. Các ticket còn lại `pending`.
 |---|---|---|---|---|---|
 | EAW-101 | Repo Git riêng, `pyproject.toml`, Ruff, Pytest, Compose với PostgreSQL ở port 55432, `/health` | EAW-002 | 2 | `docker compose up -d` rồi `/health/ready` trả 200; `ruff` và `pytest` sạch | Cấu trúc dự án, config bằng biến môi trường |
 | EAW-102 | SQLAlchemy, Alembic, bảng organization, department, user, role; seed hai công ty | 101 | 3 | Migration lên, xuống, lên lại được; database từ chối gán user vào department của công ty khác | ORM, migration, foreign key |
-| EAW-103 | Đăng nhập, JWT, `AuthContext`, kiểm tra permission | 102 | 3 | AC-01; khóa user thì request kế tiếp nhận 401 | Dependency Injection của FastAPI, JWT, RBAC |
-| EAW-104 | `audit_event`, `X-Request-ID`, định dạng lỗi chung, log JSON | 103 | 1,5 | Đăng nhập đúng và sai đều có audit; lỗi 500 không lộ stack trace | Middleware, exception handler |
+| EAW-103 | Đăng nhập, JWT, `AuthContext`, kiểm tra permission; bảng `audit_event` cho việc đếm lần sai | 102 | 3 | AC-01; khóa user thì request kế tiếp nhận 401 | Dependency Injection của FastAPI, JWT, RBAC |
+| EAW-104 | Audit cho lần bị từ chối, `GET /audit-events`, `X-Request-ID`, định dạng lỗi chung, log JSON | 103 | 1,5 | Đăng nhập đúng và sai đều có audit; lỗi 500 không lộ stack trace | Middleware, exception handler |
 | EAW-105 | Upload, kiểm tra file, lưu đĩa, danh sách, tải, sửa, xóa theo quyền | 104 | 3 | AC-02, AC-03 (phần danh sách và tải), AC-04 | Upload an toàn, phân quyền theo tài nguyên |
 | EAW-106 | Trích text PDF và DOCX, chuẩn hóa, chia chunk | 105 | 3 | Chunk giữ đúng số trang; PDF scan báo `no_text_layer`; xử lý lại được | Xử lý văn bản, Unicode tiếng Việt |
 | EAW-107 | Module `ai_gateway` với `EmbeddingProvider` (bản giả và Voyage) và bảng `ai_request`; lưu vector | 106 | 2,5 | AC-05; toàn bộ test chạy với bản giả, không cần mạng | Embedding, interface, pgvector |

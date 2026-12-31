@@ -4,7 +4,7 @@ from sqlalchemy.engine import make_url
 
 from tests.conftest import alembic_config
 
-TABLES = {"organization", "department", "app_user", "user_role"}
+TABLES = {"organization", "department", "app_user", "user_role", "audit_event"}
 
 
 def test_migrations_go_up_down_and_up_again(postgres_url: str) -> None:

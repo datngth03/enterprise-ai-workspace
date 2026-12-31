@@ -1,11 +1,13 @@
 import logging
 import uuid
+from collections.abc import Iterator
 from datetime import datetime
 from typing import Annotated
 
+from fastapi import Depends, Request
 from sqlalchemy import DateTime, Engine, MetaData, create_engine, func, text
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.orm import DeclarativeBase, mapped_column
+from sqlalchemy.orm import DeclarativeBase, Session, mapped_column
 
 logger = logging.getLogger(__name__)
 
@@ -29,6 +31,15 @@ class Base(DeclarativeBase):
 def build_engine(database_url: str) -> Engine:
     # pool_pre_ping replaces connections that died while idle, e.g. after a database restart.
     return create_engine(database_url, pool_pre_ping=True, connect_args={"connect_timeout": 3})
+
+
+def get_session(request: Request) -> Iterator[Session]:
+    """One session per request. Services commit; anything not committed is rolled back."""
+    with Session(request.app.state.engine) as session:
+        yield session
+
+
+SessionDep = Annotated[Session, Depends(get_session)]
 
 
 def is_database_ready(engine: Engine) -> bool:

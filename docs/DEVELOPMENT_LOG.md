@@ -2,6 +2,19 @@
 
 Mục mới nhất ở trên.
 
+## 2026-12-31: Đăng nhập và phân quyền (EAW-103)
+
+**Đã làm**
+- `POST /auth/login`, `GET /me`, `GET /departments`; access token HS256 hạn 60 phút.
+- `AuthContext` dựng lại từ database ở mỗi request; `require(Permission.X)` trả 403 khi thiếu permission.
+- Bảng `audit_event` và migration `0002`, làm sớm hơn kế hoạch vì AC-01 đếm lần sai từ bảng này. EAW-104 làm phần còn lại.
+
+**Đã kiểm tra**
+- 59 test đạt; Ruff sạch. Cố tình cài 5 lỗi vào một bản sao (quên `commit`, bỏ kiểm tra user bị khóa, bỏ lọc công ty, bỏ kiểm tra permission, nhận token không có hạn): test bắt được cả 5.
+- Chạy API thật trên một database tạm: khóa Lan thì request kế tiếp nhận 401; sai 5 lần thì lần sau nhận 429 dù đúng mật khẩu.
+- Thời gian trả lời khi email có thật và không có thật ngang nhau, khoảng 140 đến 170 ms.
+- Log của API không chứa mật khẩu và token đã dùng khi thử.
+
 ## 2026-12-31: Công ty, phòng ban, người dùng (EAW-102)
 
 **Đã làm**

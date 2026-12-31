@@ -17,10 +17,12 @@ python -m venv .venv
 
 Mở http://127.0.0.1:8010/docs. `/health/live` cho biết process đang chạy, `/health/ready` cho biết database có trả lời.
 
+Thử đăng nhập trong trang `/docs`: gọi `POST /api/v1/auth/login` với `lan@minh-an.example` và mật khẩu `SEED_PASSWORD`, chép `access_token`, bấm **Authorize** rồi dán vào. Sau đó gọi `GET /api/v1/me`.
+
 Đổi schema: sửa `models.py`, rồi tạo migration, đọc lại file sinh ra và chạy nó:
 
 ```powershell
-.venv\Scripts\python -m alembic revision --autogenerate --rev-id 0002 -m "mo ta ngan"
+.venv\Scripts\python -m alembic revision --autogenerate --rev-id <số tiếp theo> -m "mo ta ngan"
 .venv\Scripts\python -m alembic upgrade head
 ```
 
@@ -45,7 +47,7 @@ Chỉ PostgreSQL chạy trong Docker. API và UI chạy trực tiếp để sử
 | `DATABASE_URL` | có | Mật khẩu phải trùng `POSTGRES_PASSWORD` |
 | `POSTGRES_PASSWORD` | có | Docker Compose dùng để tạo database lần đầu |
 | `SEED_PASSWORD` | khi chạy seed | Mật khẩu chung của các user mẫu, ví dụ `lan@minh-an.example` |
-| `JWT_SECRET` | từ EAW-103 | Ngẫu nhiên, ít nhất 32 byte; thiếu thì ứng dụng không khởi động |
+| `JWT_SECRET` | có | Ngẫu nhiên, ít nhất 32 ký tự; thiếu hoặc ngắn hơn thì ứng dụng không khởi động. Đổi giá trị này thì mọi token đã phát hết hiệu lực |
 | `STORAGE_DIR` | từ EAW-105 | Nằm ngoài thư mục code |
 | `LLM_PROVIDER` | từ EAW-109, không bắt buộc | `fake` (mặc định) hoặc `anthropic` |
 | `EMBEDDING_PROVIDER` | từ EAW-107, không bắt buộc | `fake` (mặc định) hoặc `voyage` |

@@ -26,7 +26,7 @@ Bản thiết kế. Khi có code, OpenAPI tại `/docs` là nguồn chính xác;
 | Method và path | Permission | Ghi chú |
 |---|---|---|
 | `POST /auth/login` | công khai | `{email, password}` → `{access_token, expires_in}` |
-| `GET /me` | đã đăng nhập | User, organization, department, roles, clearance |
+| `GET /me` | đã đăng nhập | User, organization, department, roles, clearance (số 0 đến 3) |
 | `GET /departments` | đã đăng nhập | Để chọn khi upload |
 | `POST /documents` | `document.upload` | Multipart: `file`, `title`, `department_id?`, `classification`. Trả 202 |
 | `GET /documents` | `document.read` | Lọc `status`, `department_id` |

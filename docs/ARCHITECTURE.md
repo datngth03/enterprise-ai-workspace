@@ -43,6 +43,8 @@ Nét liền là Phase 1, nét đứt là phase sau. Phase 1 chỉ có **một pr
 
 Phụ thuộc chỉ đi một chiều, không vòng. Một test đọc câu lệnh `import` để giữ luật này, không cần thêm thư viện.
 
+**`AuthContext` đi ngược chiều phụ thuộc thế nào:** mọi module cần `AuthContext`, nhưng dựng nó phải đọc bảng user của `identity`. Vì vậy `core/auth.py` chỉ định nghĩa `AuthContext` và dependency của FastAPI, còn `main.py` cắm hàm `load_auth_context` của `identity` vào lúc khởi động. Nhờ đó `organization` và `documents` không phải import `identity`.
+
 `ai_tools` là module riêng vì assistant và MCP server phải dùng chung đúng một đường thực thi tool.
 
 ## 4. Cấu trúc thư mục Phase 1
@@ -52,10 +54,10 @@ enterprise-ai-workspace/
   backend/
     app/
       main.py
-      core/            config.py security.py database.py exceptions.py logging.py
+      core/            config.py security.py auth.py database.py schemas.py exceptions.py logging.py
       modules/
-        identity/      router.py schemas.py service.py models.py
-        organization/  router.py schemas.py models.py
+        identity/      router.py schemas.py service.py models.py permissions.py
+        organization/  router.py service.py models.py
         documents/     router.py schemas.py service.py models.py access.py storage.py extraction.py chunking.py search.py
         ai_gateway/    contracts.py service.py models.py providers/{fake,anthropic,voyage}.py
         rag/           router.py schemas.py service.py models.py citations.py prompts/

@@ -5,6 +5,9 @@ from fastapi import FastAPI, Request, Response, status
 
 from app.core.config import Settings
 from app.core.database import build_engine, is_database_ready
+from app.modules.identity.router import router as identity_router
+from app.modules.identity.service import load_auth_context
+from app.modules.organization.router import router as organization_router
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -18,6 +21,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(title="Enterprise AI Workspace", lifespan=lifespan)
     app.state.engine = engine
+    app.state.settings = settings
+    app.state.load_auth_context = load_auth_context
+    app.include_router(identity_router, prefix="/api/v1")
+    app.include_router(organization_router, prefix="/api/v1")
 
     @app.get("/health/live", tags=["health"])
     def live() -> dict[str, str]:
