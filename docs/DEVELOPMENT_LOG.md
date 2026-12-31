@@ -11,10 +11,9 @@ Mục mới nhất ở trên.
 **Đã kiểm tra**
 - 5 test đạt; `ruff check` và `ruff format --check` sạch.
 - Chạy API thật với một PostgreSQL 18 tạm ở port 55432: `ready` trả 200, tắt database thì trả 503 trong khi `live` vẫn 200, bật lại thì `ready` về 200. Log không chứa mật khẩu.
-- `docker compose config` hợp lệ.
+- `docker compose up -d --wait` với image `pgvector/pgvector:1.0.0-pg17`: PostgreSQL 17.12, extension `vector` 1.0.0 có sẵn. API thật trả `ready` 200, dừng container thì 503, bật lại thì về 200.
 
-**Chưa kiểm tra**
-- `docker compose up` với image `pgvector/pgvector:1.0.0-pg17`: Docker Desktop trên máy không khởi động được vì file socket cũ trong `%LOCALAPPDATA%\Docker\run`.
+**Sự cố:** Docker Desktop báo lỗi "The file cannot be accessed by the system" ở `%LOCALAPPDATA%\Docker\run`. Xóa hai file socket cũ trong đó và mở lại Docker Desktop từ PowerShell thường thì chạy được.
 
 **Ghi chú:** Starlette cảnh báo `TestClient` sẽ bỏ `httpx`, thay bằng `httpx2`. Hiện vẫn chạy bình thường.
 
